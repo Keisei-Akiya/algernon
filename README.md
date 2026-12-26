@@ -13,10 +13,10 @@ The planned practice features are `get-question` and `submit-answer`. Empty dire
 
 ## Local checks
 
-Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`. Lefthook runs focused checks before commits and the complete check before pushes. Run `pnpm run format` to apply formatting.
+Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`. `pnpm check` includes unit/property tests and checks test, E2E, and Lean proof placement. Run `pnpm run e2e` to execute feature-local Playwright tests, and `pnpm run verify:formal` to build every module Lean project. Both commands fail when there are no targets. Lefthook runs focused checks before commits and the complete check before pushes. Run `pnpm run format` to apply formatting.
 
 ## Deliberately omitted
 
-The source repository `yoru` has runtime and deployment-specific setup that is not meaningful for this empty scaffold. This repository therefore omits D1 migration tooling and migration files, Worker/Vite deployment configuration, deploy/preview scripts, generated Cloudflare bindings, oracle-gap checks, architecture-review automation, browser/E2E tooling, and app runtime dependencies. Add them with the first feature that needs them. No application secrets or data were copied.
+The source repository `yoru` has runtime and deployment-specific setup that is not meaningful for this empty scaffold. This repository therefore omits D1 migration tooling and migration files, Worker/Vite deployment configuration, deploy/preview scripts, generated Cloudflare bindings, oracle-gap checks, architecture-review automation, and app runtime dependencies. Add them with the first feature that needs them. No application secrets or data were copied.
 
 The source tree uses a small number of general checks adapted from `yoru`: dependency boundaries, source-comment prohibition, and test placement. `no-hardcoded-text` is intentionally omitted because the scaffold has no UI or localization model yet.

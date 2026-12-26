@@ -1,5 +1,8 @@
 {
   "compilerOptions": {
+    "paths": {
+      "@tooling/*": ["./tooling/*"]
+    },
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",

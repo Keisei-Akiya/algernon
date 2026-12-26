@@ -1,6 +1,7 @@
 import { defineConfig } from 'knip/config'
 
 export default defineConfig({
+  ignoreBinaries: ['lake'],
   workspaces: {
     '.': {
       entry: ['**/tests/**/*.test.ts'],

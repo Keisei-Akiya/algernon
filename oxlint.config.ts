@@ -8,7 +8,12 @@ export default defineConfig({
     'no-restricted-imports': [
       'error',
       {
-        patterns: [{ regex: '^\\.{1,2}(/|$)', message: 'Use absolute imports instead of relative imports.' }],
+        patterns: [
+          {
+            regex: '^\\.{1,2}(/|$)',
+            message: 'Use absolute imports instead of relative imports.',
+          },
+        ],
       },
     ],
   },
