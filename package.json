@@ -1,0 +1,27 @@
+{
+  "name": "algernon",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run lint:boundaries && pnpm run knip && pnpm run test",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint -c oxlint.config.ts --type-aware .",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint:boundaries": "depcruise apps modules platform tooling --config .dependency-cruiser.ts",
+    "knip": "bun --bun node_modules/knip/bin/knip.js",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "dependency-cruiser": "^18.9.1",
+    "knip": "^6.57.0",
+    "lefthook": "^2.3.3",
+    "oxc-parser": "^0.163.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
