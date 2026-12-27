@@ -15,6 +15,7 @@ import {
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const filesUnder = (dir: string): ReadonlyArray<string> =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory() && entry.name === '.lake') return []
     const path = join(dir, entry.name)
     return entry.isDirectory() ? filesUnder(path) : [path]
   })
@@ -26,7 +27,7 @@ const sourceFiles = ['apps', 'modules', 'platform', 'tooling']
 const leanFiles = filesUnder(join(root, 'modules'))
   .map((path) => relative(root, path))
   .filter(isModuleProofPath)
-const proofDirs = [...new Set(leanFiles.map((path) => path.slice(0, path.lastIndexOf('/'))))]
+const proofDirs = [...new Set(leanFiles.map((path) => path.slice(0, path.indexOf('/proofs/') + '/proofs'.length)))]
 
 const hasLakefile = (directory: string): boolean =>
   ['lakefile.lean', 'lakefile.toml'].some((name) => {
