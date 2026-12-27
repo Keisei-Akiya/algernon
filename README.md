@@ -11,13 +11,19 @@ Algernon is an early-stage TypeScript monorepo for a topic-agnostic practice app
 
 The planned practice features are `get-question` and `submit-answer`. Empty directories are only tracked with `.gitkeep`; the API currently returns a fixed response as a Worker deployment scaffold, but no practice behavior is implemented yet.
 
+## Deployment and D1
+
+`pnpm run deploy` applies `modules/practice/database/migrations` to `algernon-db` before deploying production. `pnpm run preview` applies the same migrations to the separate `algernon-db-preview` database before creating a Worker preview. Configure both databases in Cloudflare first. The Workers Builds API token needs D1 Edit permission as well as the permissions required to deploy Workers.
+
+The fictional practice data is in `modules/practice/database/fictional-seed.sql`. Local development seeds it with `pnpm run db:seed:local`. To seed a remote database once, run `cf d1 query "$D1_DATABASE_ID" --sql "$(cat modules/practice/database/fictional-seed.sql)"` from the repository root after setting `D1_DATABASE_ID` to the target database UUID. This seed is idempotent. Deployment does not run it.
+
 ## Local checks
 
 Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`. `pnpm check` includes unit/property tests and checks test, E2E, and Lean proof placement. Run `pnpm run e2e` to execute feature-local Playwright tests, and `pnpm run verify:formal` to build every module Lean project. Both commands fail when there are no targets. Lefthook runs focused checks before commits and the complete check before pushes. Run `pnpm run format` to apply formatting.
 
 ## Deliberately omitted
 
-The source repository `yoru` has runtime and deployment-specific setup that is not meaningful for this scaffold. This repository omits D1 migration tooling and migration files, generated Cloudflare bindings, oracle-gap checks, architecture-review automation, and app runtime dependencies. Add the remaining setup with the first feature that needs it. No application secrets or data were copied.
+The source repository `yoru` has runtime and deployment-specific setup that is not meaningful for this scaffold. This repository omits generated Cloudflare bindings, oracle-gap checks, architecture-review automation, and app runtime dependencies. No application secrets or data were copied.
 
 The source tree uses general checks adapted from `yoru` for dependency boundaries, source-comment prohibition, and test placement. `no-hardcoded-text` is omitted because the scaffold has no UI or localization model yet.
 

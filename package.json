@@ -9,11 +9,11 @@
   "scripts": {
     "build": "pnpm --dir apps/api exec cf build",
     "dev:api": "pnpm --dir apps/api exec cf dev",
-    "deploy": "pnpm --dir apps/api exec cf deploy",
+    "deploy": "node --experimental-strip-types tooling/deploy.ts production",
     "deploy:dry-run": "pnpm --dir apps/api exec cf deploy --dry-run",
     "db:generate": "pnpm exec drizzle-kit generate",
     "db:seed:local": "node --experimental-strip-types tooling/practice-local-d1.ts",
-    "preview": "pnpm --dir apps/api exec cf previews deploy",
+    "preview": "node --experimental-strip-types tooling/deploy.ts preview",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run lint:boundaries && pnpm run knip && pnpm run test",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c oxlint.config.ts --type-aware .",
