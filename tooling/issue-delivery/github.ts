@@ -31,6 +31,11 @@ export const assertOpenIssue = async (issue: IssueRef): Promise<void> => {
   if (result['state'] !== 'OPEN') throw new Error(`issue #${issue.number} is not open`)
 }
 
+export const isIssueReferencedInPullRequest = (issueNumber: number, title: string, body: string): boolean => {
+  const reference = new RegExp(`(?<![A-Za-z0-9_])#${issueNumber}(?![A-Za-z0-9_])`)
+  return reference.test(title) || reference.test(body)
+}
+
 export const assertEventEvidence = async (issue: IssueRef, event: Event): Promise<void> => {
   if (
     event.kind !== 'pr-registered' &&
@@ -49,12 +54,18 @@ export const assertEventEvidence = async (issue: IssueRef, event: Event): Promis
       '--repo',
       issue.repo,
       '--json',
-      'number,baseRefName,headRefOid,state,mergedAt,mergeCommit,statusCheckRollup',
+      'number,title,body,baseRefName,headRefOid,state,mergedAt,mergeCommit,statusCheckRollup',
     ]),
   )
   const mergeCommit = isRecord(pr['mergeCommit']) ? pr['mergeCommit'] : undefined
   if (pr['number'] !== number || pr['baseRefName'] !== 'main' || pr['headRefOid'] !== event.sha)
     throw new Error('PR repo/base/head SHA does not match submitted evidence')
+  if (
+    typeof pr['title'] !== 'string' ||
+    typeof pr['body'] !== 'string' ||
+    !isIssueReferencedInPullRequest(issue.number, pr['title'], pr['body'])
+  )
+    throw new Error(`PR title/body must reference issue #${issue.number}`)
   if (
     event.kind === 'approved' ||
     event.kind === 'merged' ||

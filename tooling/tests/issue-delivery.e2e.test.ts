@@ -5,10 +5,10 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { TestWorkflowEnvironment } from '@temporalio/testing'
 import { Worker } from '@temporalio/worker'
-import { assert, property, string } from 'fast-check'
+import { assert, integer, property, string } from 'fast-check'
 import { issueDelivery, getDeliveryState, submitDeliveryEvent } from '#tooling/issue-delivery/workflow.ts'
 import type { Event, IssueRef } from '#tooling/issue-delivery/model.ts'
-import { assertSuccessfulChecks } from '#tooling/issue-delivery/github.ts'
+import { assertSuccessfulChecks, isIssueReferencedInPullRequest } from '#tooling/issue-delivery/github.ts'
 
 const sha1 = '0123456789abcdef0123456789abcdef01234567'
 const sha2 = 'abcdef0123456789abcdef0123456789abcdef01'
@@ -16,6 +16,29 @@ const mergeSha = '1111111111111111111111111111111111111111'
 const issue: IssueRef = { repo: 'Keisei-Akiya/algernon', number: 930011 }
 const taskQueue = 'issue-delivery'
 const run = promisify(execFile)
+
+describe('PR issue references', () => {
+  it('accepts exact references in the title or body', () => {
+    expect(isIssueReferencedInPullRequest(issue.number, `fix: #${issue.number}`, '')).toBe(true)
+    expect(isIssueReferencedInPullRequest(issue.number, '', `Refs #${issue.number} and (#${issue.number})`)).toBe(true)
+  })
+
+  it('rejects PRs without the target issue reference', () => {
+    expect(isIssueReferencedInPullRequest(issue.number, 'unrelated title', 'No issue reference')).toBe(false)
+  })
+
+  it('rejects partial references to a longer issue number', () => {
+    assert(
+      property(integer({ min: 0, max: 9 }), (suffix) => {
+        expect(isIssueReferencedInPullRequest(2, '', `This refers to #2${suffix}`)).toBe(false)
+      }),
+    )
+  })
+
+  it('rejects issue numbers embedded in identifier-like text', () => {
+    expect(isIssueReferencedInPullRequest(2, '', 'abc#2 or #2_suffix')).toBe(false)
+  })
+})
 
 describe('PR status checks', () => {
   it('accepts successful CheckRun and StatusContext results', () => {
