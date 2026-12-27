@@ -15,6 +15,8 @@ const questionViewSchema = v.object({
 })
 const resultSchema = v.object({ correct: v.boolean(), explanation: v.string() })
 
+const isApiPath = (path: string): boolean => path === '/api' || path.startsWith('/api/')
+
 const problem = (status: number, detail: string) => {
   const titles: Record<number, string> = {
     400: 'Bad Request',
@@ -46,14 +48,14 @@ const html = (body: string): Response =>
   )
 
 app.onError((_error, context) => {
-  if (context.req.path.startsWith('/api/')) {
+  if (isApiPath(context.req.path)) {
     return problem(500, 'An unexpected error occurred.')
   }
   return html('<h1>エラーが発生しました</h1>')
 })
 
 app.notFound((context) =>
-  context.req.path.startsWith('/api/')
+  isApiPath(context.req.path)
     ? problem(404, 'The requested API resource was not found.')
     : context.text('404 Not Found', 404),
 )

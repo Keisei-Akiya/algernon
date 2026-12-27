@@ -133,7 +133,10 @@ test('AC-4, AC-5: reject another question choice and malformed request with prob
     detail: 'The choice does not belong to the requested question.',
   })
 
-  const malformed = await request.post(`${server.baseUrl}/api/questions/q-harbor/answer`, { data: {} })
+  const malformed = await request.post(`${server.baseUrl}/api/questions/q-harbor/answer`, {
+    data: '{',
+    headers: { 'content-type': 'application/json' },
+  })
   expect(malformed.status()).toBe(400)
   expect(malformed.headers()['content-type']).toContain('application/problem+json')
   expect(await malformed.json()).toMatchObject({
@@ -152,6 +155,23 @@ test('AC-4, AC-5: reject another question choice and malformed request with prob
     title: 'Not Found',
     detail: 'The requested API resource was not found.',
   })
+
+  const apiRoot = await request.get(`${server.baseUrl}/api`)
+  expect(apiRoot.status()).toBe(404)
+  expect(apiRoot.headers()['content-type']).toContain('application/problem+json')
+
+  const apiRootSlash = await request.get(`${server.baseUrl}/api/`)
+  expect(apiRootSlash.status()).toBe(404)
+  expect(apiRootSlash.headers()['content-type']).toContain('application/problem+json')
+
+  const wrongMethod = await request.put(`${server.baseUrl}/api/questions/current`)
+  expect(wrongMethod.status()).toBe(404)
+  expect(wrongMethod.headers()['content-type']).toContain('application/problem+json')
+
+  const outsideApi = await request.get(`${server.baseUrl}/apix`)
+  expect(outsideApi.status()).toBe(404)
+  expect(outsideApi.headers()['content-type']).toContain('text/plain')
+  expect(await outsideApi.text()).toBe('404 Not Found')
 })
 
 test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing problem JSON', async ({ request }) => {
