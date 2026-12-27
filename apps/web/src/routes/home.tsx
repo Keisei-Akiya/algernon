@@ -1,16 +1,18 @@
 import { useNavigate } from '@tanstack/solid-router'
 import { ExamList } from '#modules/exam/client.ts'
+import { getLastQuestion } from '#modules/practice/client.ts'
 import { usePractice } from '#apps/web/src/practice-context.tsx'
 
 export const HomeRoute = () => {
   const navigate = useNavigate()
-  const { question } = usePractice()
+  const { question, answer } = usePractice()
   return (
     <ExamList
-      hasLastPosition={Boolean(localStorage.getItem('algernon:last-question'))}
+      hasLastPosition={Boolean(getLastQuestion())}
       onOpen={() => void navigate({ to: '/map' })}
       onResume={() => {
-        const lastQuestion = localStorage.getItem('algernon:last-question')
+        answer.reset()
+        const lastQuestion = getLastQuestion()
         if (lastQuestion) {
           void question.load(lastQuestion).then(() => navigate({ to: '/quiz' }))
         } else void navigate({ to: '/map' })

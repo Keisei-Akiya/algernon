@@ -16,6 +16,7 @@ export const ResultRoute = () => {
   const correctLabel = () =>
     question.question()?.choices.find((choice) => choice.id === answer.outcome()?.correctChoiceId)?.label ?? ''
   const next = async () => {
+    answer.reset()
     await question.load(question.question()?.id)
     void navigate({ to: '/quiz' })
   }

@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/solid-router'
 import { createEffect } from 'solid-js'
-import { Quiz } from '#modules/practice/client.ts'
+import { Quiz, rememberQuestion } from '#modules/practice/client.ts'
 import { usePractice } from '#apps/web/src/practice-context.tsx'
 
 export const QuizRoute = () => {
@@ -16,7 +16,10 @@ export const QuizRoute = () => {
     const current = question.question()
     if (!current) return
     await answer.submit(current.id, choiceId, reason)
-    if (answer.outcome()) void navigate({ to: '/result' })
+    if (answer.outcome()) {
+      rememberQuestion(current.id)
+      void navigate({ to: '/result' })
+    }
   }
   return (
     <Quiz
