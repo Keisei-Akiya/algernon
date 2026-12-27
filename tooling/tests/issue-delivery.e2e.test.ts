@@ -104,7 +104,7 @@ describe('PR status checks', () => {
 
 describe('head change events', () => {
   it('is submitted from review and reopens verification for the new SHA', async () => {
-    const env = await TestWorkflowEnvironment.createLocal()
+    const env = await TestWorkflowEnvironment.createLocal({ server: { startupTimeout: '30s' } })
     const worker = await workerFor(env)
     const running = worker.run()
     try {
@@ -317,7 +317,7 @@ const submit = async (handle: ReturnType<typeof envHandle>, event: Event): Promi
 describe('Temporal issue delivery workflow', () => {
   let env: TestWorkflowEnvironment
   beforeAll(async () => {
-    env = await TestWorkflowEnvironment.createLocal()
+    env = await TestWorkflowEnvironment.createLocal({ server: { startupTimeout: '30s' } })
   }, 120_000)
   afterAll(async () => {
     await env?.teardown()

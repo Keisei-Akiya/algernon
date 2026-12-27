@@ -22,7 +22,7 @@ const reservePort = async (): Promise<number> => {
   return address.port
 }
 const delay = (duration: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, duration))
-const waitForServer = async (address: string): Promise<void> => {
+const waitForServer = async (address: string, child: ChildProcess): Promise<void> => {
   const [host, port] = address.split(':')
   for (let attempt = 0; attempt < 80; attempt += 1) {
     const connected = await new Promise<boolean>((resolve) => {
@@ -41,30 +41,51 @@ const waitForServer = async (address: string): Promise<void> => {
     if (connected) return
     await delay(250)
   }
-  throw new Error(`Temporal server did not start at ${address}`)
+  throw processFailure(child, new Error(`Temporal server did not start at ${address}`))
 }
-const waitForWorker = async (address: string): Promise<void> => {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const connection = await Connection.connect({ address })
-    const client = new Client({ connection })
-    const { pollers } = await client.workflowService.describeTaskQueue({
-      namespace: 'default',
-      taskQueue: { name: 'issue-delivery' },
-      taskQueueType: temporalProto.api.enums.v1.TaskQueueType.TASK_QUEUE_TYPE_WORKFLOW,
-    })
-    await connection.close()
-    if (hasFreshPoller(pollers ?? [], Date.now())) return
-    await delay(500)
+const waitForWorker = async (address: string, child: ChildProcess): Promise<void> => {
+  try {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const connection = await Connection.connect({ address })
+      const client = new Client({ connection })
+      const { pollers } = await client.workflowService.describeTaskQueue({
+        namespace: 'default',
+        taskQueue: { name: 'issue-delivery' },
+        taskQueueType: temporalProto.api.enums.v1.TaskQueueType.TASK_QUEUE_TYPE_WORKFLOW,
+      })
+      await connection.close()
+      if (hasFreshPoller(pollers ?? [], Date.now())) return
+      await delay(500)
+    }
+    throw new Error('Temporal Worker did not start polling')
+  } catch (error) {
+    throw processFailure(child, error)
   }
-  throw new Error('Temporal Worker did not start polling')
 }
 const stop = async (child: ChildProcess | undefined): Promise<void> => {
   if (!child || child.exitCode !== null || child.signalCode !== null) return
   child.kill('SIGTERM')
   await new Promise<void>((resolve) => child.once('exit', () => resolve()))
 }
-const start = (file: string, env: NodeJS.ProcessEnv): ChildProcess =>
-  spawn(process.execPath, ['--experimental-strip-types', file], { env, stdio: 'ignore' })
+const stderrByChild = new WeakMap<ChildProcess, string>()
+const start = (file: string, env: NodeJS.ProcessEnv): ChildProcess => {
+  const child = spawn(process.execPath, ['--experimental-strip-types', file], {
+    env,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  stderrByChild.set(child, '')
+  child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+    const current = stderrByChild.get(child) ?? ''
+    stderrByChild.set(child, `${current}${chunk}`.slice(-16_384))
+  })
+  return child
+}
+const processFailure = (child: ChildProcess, error: unknown): Error => {
+  const message = error instanceof Error ? error.message : String(error)
+  const stderr = stderrByChild.get(child)?.trim()
+  const state = `pid=${child.pid ?? 'unavailable'} exitCode=${child.exitCode ?? 'running'} signal=${child.signalCode ?? 'none'}`
+  return new Error(`${message}\nChild process ${state}${stderr ? `\nstderr:\n${stderr}` : '\nstderr: <empty>'}`)
+}
 const cli = async (env: NodeJS.ProcessEnv, ...args: ReadonlyArray<string>): Promise<string> =>
   (await execute(process.execPath, ['--experimental-strip-types', 'tooling/issue-delivery/cli.ts', ...args], { env }))
     .stdout
@@ -91,11 +112,11 @@ it('checks server and worker processes and retains workflow state across server 
   await expect(cli(env, 'status', '930012')).rejects.toThrow('pnpm issue:delivery:server')
 
   server = start('tooling/issue-delivery/server.ts', env)
-  await waitForServer(env['TEMPORAL_ADDRESS'])
+  await waitForServer(env['TEMPORAL_ADDRESS'], server)
   await expect(cli(env, 'status', '930012')).rejects.toThrow('pnpm issue:delivery:worker')
 
   worker = start('tooling/issue-delivery/worker.ts', env)
-  await waitForWorker(env['TEMPORAL_ADDRESS'])
+  await waitForWorker(env['TEMPORAL_ADDRESS'], worker)
   const connection = await Connection.connect({ address: env['TEMPORAL_ADDRESS'] })
   const client = new Client({ connection })
   await client.workflow.start(issueDelivery, {
@@ -112,9 +133,9 @@ it('checks server and worker processes and retains workflow state across server 
   server = undefined
 
   server = start('tooling/issue-delivery/server.ts', env)
-  await waitForServer(env['TEMPORAL_ADDRESS'])
+  await waitForServer(env['TEMPORAL_ADDRESS'], server)
   worker = start('tooling/issue-delivery/worker.ts', env)
-  await waitForWorker(env['TEMPORAL_ADDRESS'])
+  await waitForWorker(env['TEMPORAL_ADDRESS'], worker)
   expect(await cli(env, 'status', '930012')).toContain('"phase": "test-preparation"')
 }, 120_000)
 

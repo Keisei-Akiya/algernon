@@ -9,7 +9,7 @@ const stateHome = process.env['XDG_STATE_HOME'] ?? join(homedir(), '.local', 'st
 const dbFilename = process.env['TEMPORAL_DB_FILENAME'] ?? join(stateHome, 'algernon-temporal', 'temporal.db')
 await mkdir(dirname(dbFilename), { recursive: true })
 const environment = await TestWorkflowEnvironment.createLocal({
-  server: { ip: '127.0.0.1', port, dbFilename, ui: false },
+  server: { ip: '127.0.0.1', port, dbFilename, ui: false, startupTimeout: '30s' },
 })
 process.stdout.write(`Temporal server listening at ${environment.address}\n`)
 
