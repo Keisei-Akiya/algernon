@@ -36,34 +36,22 @@ export const isIssueReferencedInPullRequest = (issueNumber: number, title: strin
   return reference.test(title) || reference.test(body)
 }
 
-export const assertEventEvidence = async (issue: IssueRef, event: Event): Promise<void> => {
-  if (
-    event.kind !== 'pr-registered' &&
-    event.kind !== 'approved' &&
-    event.kind !== 'merged' &&
-    event.kind !== 'reviewed' &&
-    event.kind !== 'final-checked'
-  )
-    return
-  const number = event.number
-  const pr = parseRecord(
-    await gh([
-      'pr',
-      'view',
-      String(number),
-      '--repo',
-      issue.repo,
-      '--json',
-      'number,title,body,baseRefName,headRefOid,state,mergedAt,mergeCommit,statusCheckRollup',
-    ]),
-  )
-  const mergeCommit = isRecord(pr['mergeCommit']) ? pr['mergeCommit'] : undefined
-  if (pr['number'] !== number || pr['baseRefName'] !== 'main' || pr['headRefOid'] !== event.sha)
+export const assertPullRequestEvidence = (
+  issue: IssueRef,
+  event: Extract<
+    Event,
+    { kind: 'pr-registered' | 'approved' | 'merged' | 'reviewed' | 'head-changed' | 'final-checked' }
+  >,
+  value: unknown,
+): void => {
+  if (!isRecord(value)) throw new Error('GitHub returned invalid PR data')
+  const mergeCommit = isRecord(value['mergeCommit']) ? value['mergeCommit'] : undefined
+  if (value['number'] !== event.number || value['baseRefName'] !== 'main' || value['headRefOid'] !== event.sha)
     throw new Error('PR repo/base/head SHA does not match submitted evidence')
   if (
-    typeof pr['title'] !== 'string' ||
-    typeof pr['body'] !== 'string' ||
-    !isIssueReferencedInPullRequest(issue.number, pr['title'], pr['body'])
+    typeof value['title'] !== 'string' ||
+    typeof value['body'] !== 'string' ||
+    !isIssueReferencedInPullRequest(issue.number, value['title'], value['body'])
   )
     throw new Error(`PR title/body must reference issue #${issue.number}`)
   if (
@@ -71,13 +59,38 @@ export const assertEventEvidence = async (issue: IssueRef, event: Event): Promis
     event.kind === 'merged' ||
     (event.kind === 'reviewed' && event.decision.kind === 'approved')
   )
-    assertSuccessfulChecks(pr['statusCheckRollup'])
-  if (event.kind !== 'merged' && event.kind !== 'final-checked' && pr['state'] !== 'OPEN')
+    assertSuccessfulChecks(value['statusCheckRollup'])
+  if (event.kind !== 'merged' && event.kind !== 'final-checked' && value['state'] !== 'OPEN')
     throw new Error('PR must still be open at this delivery boundary')
   if (
     (event.kind === 'merged' || event.kind === 'final-checked') &&
-    (typeof pr['mergedAt'] !== 'string' || mergeCommit?.['oid'] !== event.mergeSha)
+    (typeof value['mergedAt'] !== 'string' || mergeCommit?.['oid'] !== event.mergeSha)
   )
     throw new Error('GitHub merge state/commit does not match submitted evidence')
-  if (event.kind === 'approved' && pr['state'] === 'MERGED') throw new Error('approval must be submitted before merge')
+  if (event.kind === 'approved' && value['state'] === 'MERGED')
+    throw new Error('approval must be submitted before merge')
+}
+
+export const assertEventEvidence = async (issue: IssueRef, event: Event): Promise<void> => {
+  if (
+    event.kind !== 'pr-registered' &&
+    event.kind !== 'approved' &&
+    event.kind !== 'merged' &&
+    event.kind !== 'reviewed' &&
+    event.kind !== 'head-changed' &&
+    event.kind !== 'final-checked'
+  )
+    return
+  const pr = parseRecord(
+    await gh([
+      'pr',
+      'view',
+      String(event.number),
+      '--repo',
+      issue.repo,
+      '--json',
+      'number,title,body,baseRefName,headRefOid,state,mergedAt,mergeCommit,statusCheckRollup',
+    ]),
+  )
+  assertPullRequestEvidence(issue, event, pr)
 }
