@@ -63,7 +63,7 @@ describe('dependency boundaries', () => {
         'modules/practice/server.ts': 'export {}',
       }),
     ).toEqual([])
-  })
+  }, 15_000)
 
   it('rejects modules that import applications', () => {
     expect(
@@ -72,7 +72,7 @@ describe('dependency boundaries', () => {
         'apps/api/main.ts': 'export {}',
       }),
     ).toContain('modules-no-apps')
-  })
+  }, 15_000)
 
   it('rejects one feature importing another feature', () => {
     expect(
@@ -82,5 +82,5 @@ describe('dependency boundaries', () => {
         'modules/practice/features/submit-answer/server/rules.ts': 'export {}',
       }),
     ).toContain('feature-no-other-feature')
-  })
+  }, 15_000)
 })

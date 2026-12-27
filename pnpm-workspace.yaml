@@ -2,6 +2,7 @@ packages:
   - apps/*
 allowBuilds:
   '@swc/core': true
+  esbuild: true
   lefthook: true
   protobufjs: true
   workerd: true
