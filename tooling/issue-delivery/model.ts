@@ -15,7 +15,7 @@ export type Decision =
   | { kind: 'approved' }
   | { kind: 'changes-requested'; detail: string }
   | { kind: 'waiting'; detail: string }
-export type Evidence = { command: string; result: string }
+export type Evidence = { command: string; result: string; exitCode: number }
 export type Event =
   | { kind: 'prepared'; phase: 'test-preparation'; round: number; acceptanceCriteria: string }
   | { kind: 'implemented'; phase: 'implementation'; round: number; sha: string }
@@ -81,8 +81,11 @@ export const isEvent = (value: unknown): value is Event => {
       value.evidence === null ||
       !('command' in value.evidence) ||
       !('result' in value.evidence) ||
+      !('exitCode' in value.evidence) ||
       typeof value.evidence.command !== 'string' ||
-      typeof value.evidence.result !== 'string')
+      typeof value.evidence.result !== 'string' ||
+      typeof value.evidence.exitCode !== 'number' ||
+      !Number.isSafeInteger(value.evidence.exitCode))
   )
     return false
   if (
@@ -150,6 +153,8 @@ export const assertEvent = (state: DeliveryState, event: Event): void => {
     (!event.evidence ||
       typeof event.evidence.command !== 'string' ||
       typeof event.evidence.result !== 'string' ||
+      !Number.isSafeInteger(event.evidence.exitCode) ||
+      event.evidence.exitCode !== 0 ||
       !event.evidence.command.trim() ||
       !event.evidence.result.trim())
   )

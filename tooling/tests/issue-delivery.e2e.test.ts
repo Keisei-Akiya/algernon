@@ -5,8 +5,10 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { TestWorkflowEnvironment } from '@temporalio/testing'
 import { Worker } from '@temporalio/worker'
+import { assert, property, string } from 'fast-check'
 import { issueDelivery, getDeliveryState, submitDeliveryEvent } from '#tooling/issue-delivery/workflow.ts'
 import type { Event, IssueRef } from '#tooling/issue-delivery/model.ts'
+import { assertSuccessfulChecks } from '#tooling/issue-delivery/github.ts'
 
 const sha1 = '0123456789abcdef0123456789abcdef01234567'
 const sha2 = 'abcdef0123456789abcdef0123456789abcdef01'
@@ -14,6 +16,37 @@ const mergeSha = '1111111111111111111111111111111111111111'
 const issue: IssueRef = { repo: 'Keisei-Akiya/algernon', number: 930011 }
 const taskQueue = 'issue-delivery'
 const run = promisify(execFile)
+
+describe('PR status checks', () => {
+  it('accepts successful CheckRun and StatusContext results', () => {
+    expect(() => assertSuccessfulChecks([{ conclusion: 'SUCCESS' }, { state: 'SUCCESS' }])).not.toThrow()
+  })
+
+  it('rejects any CheckRun conclusion other than success', () => {
+    assert(
+      property(
+        string().filter((conclusion) => conclusion !== 'SUCCESS'),
+        (conclusion) => {
+          expect(() => assertSuccessfulChecks([{ conclusion }])).toThrow()
+        },
+      ),
+    )
+  })
+
+  it('rejects an empty rollup', () => {
+    expect(() => assertSuccessfulChecks([])).toThrow()
+  })
+
+  it.each([
+    [{ conclusion: 'FAILURE' }],
+    [{ state: 'FAILURE' }],
+    [{ conclusion: null, state: 'PENDING' }],
+    [{ state: 'PENDING' }],
+  ])('rejects failed or incomplete results %#', (checks) => {
+    expect(() => assertSuccessfulChecks(checks)).toThrow()
+  })
+})
+
 const workerFor = (env: TestWorkflowEnvironment) =>
   Worker.create({
     connection: env.nativeConnection,
@@ -95,7 +128,16 @@ describe('Temporal issue delivery workflow', () => {
         phase: 'verification',
         round: 1,
         sha: sha2,
-        evidence: { command: 'pnpm test', result: 'pass' },
+        evidence: { command: 'pnpm test', result: 'pass', exitCode: 0 },
+      }),
+    ).rejects.toThrow()
+    await expect(
+      submit(handle, {
+        kind: 'verified',
+        phase: 'verification',
+        round: 1,
+        sha: sha1,
+        evidence: { command: 'pnpm test', result: 'failed', exitCode: 1 },
       }),
     ).rejects.toThrow()
     await submit(handle, {
@@ -103,7 +145,7 @@ describe('Temporal issue delivery workflow', () => {
       phase: 'verification',
       round: 1,
       sha: sha1,
-      evidence: { command: 'pnpm test', result: 'pass' },
+      evidence: { command: 'pnpm test', result: 'pass', exitCode: 0 },
     })
     await submit(handle, { kind: 'pr-registered', phase: 'pr-registration', round: 1, number: 81, sha: sha1 })
     await submit(handle, {
@@ -133,7 +175,7 @@ describe('Temporal issue delivery workflow', () => {
       phase: 'verification',
       round: 2,
       sha: sha2,
-      evidence: { command: 'pnpm check', result: 'pass' },
+      evidence: { command: 'pnpm check', result: 'pass', exitCode: 0 },
     })
     await submit(handle, { kind: 'pr-registered', phase: 'pr-registration', round: 2, number: 81, sha: sha2 })
     await submit(handle, {
@@ -149,6 +191,17 @@ describe('Temporal issue delivery workflow', () => {
     ).rejects.toThrow()
     await submit(handle, { kind: 'approved', phase: 'approval', round: 2, number: 81, sha: sha2 })
     await submit(handle, { kind: 'merged', phase: 'merge-confirmation', round: 2, number: 81, sha: sha2, mergeSha })
+    await expect(
+      submit(handle, {
+        kind: 'final-checked',
+        phase: 'final-check',
+        round: 2,
+        number: 81,
+        sha: sha2,
+        mergeSha,
+        evidence: { command: 'gh pr view 81', result: 'failed verification', exitCode: 1 },
+      }),
+    ).rejects.toThrow()
     await submit(handle, {
       kind: 'final-checked',
       phase: 'final-check',
@@ -156,7 +209,7 @@ describe('Temporal issue delivery workflow', () => {
       number: 81,
       sha: sha2,
       mergeSha,
-      evidence: { command: 'gh pr view 81', result: 'merged commit verified' },
+      evidence: { command: 'gh pr view 81', result: 'merged commit verified', exitCode: 0 },
     })
     expect((await handle.query(getDeliveryState)).phase).toBe('complete')
     expect(await cli('status', String(issue.number))).toContain('"phase": "complete"')
