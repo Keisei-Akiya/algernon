@@ -15,6 +15,17 @@ const parseRecord = (value: string): Record<string, unknown> => {
   return parsed
 }
 
+export const assertSuccessfulChecks = (value: unknown): void => {
+  if (!Array.isArray(value) || value.length === 0)
+    throw new Error('PR must have at least one completed successful check')
+  const allSuccessful = value.every((check) => {
+    if (!isRecord(check)) return false
+    if ('conclusion' in check) return check['conclusion'] === 'SUCCESS'
+    return check['state'] === 'SUCCESS'
+  })
+  if (!allSuccessful) throw new Error('PR checks must all be completed and successful')
+}
+
 export const assertOpenIssue = async (issue: IssueRef): Promise<void> => {
   const result = parseRecord(await gh(['issue', 'view', String(issue.number), '--repo', issue.repo, '--json', 'state']))
   if (result['state'] !== 'OPEN') throw new Error(`issue #${issue.number} is not open`)
@@ -38,12 +49,18 @@ export const assertEventEvidence = async (issue: IssueRef, event: Event): Promis
       '--repo',
       issue.repo,
       '--json',
-      'number,baseRefName,headRefOid,state,mergedAt,mergeCommit',
+      'number,baseRefName,headRefOid,state,mergedAt,mergeCommit,statusCheckRollup',
     ]),
   )
   const mergeCommit = isRecord(pr['mergeCommit']) ? pr['mergeCommit'] : undefined
   if (pr['number'] !== number || pr['baseRefName'] !== 'main' || pr['headRefOid'] !== event.sha)
     throw new Error('PR repo/base/head SHA does not match submitted evidence')
+  if (
+    event.kind === 'approved' ||
+    event.kind === 'merged' ||
+    (event.kind === 'reviewed' && event.decision.kind === 'approved')
+  )
+    assertSuccessfulChecks(pr['statusCheckRollup'])
   if (event.kind !== 'merged' && event.kind !== 'final-checked' && pr['state'] !== 'OPEN')
     throw new Error('PR must still be open at this delivery boundary')
   if (
