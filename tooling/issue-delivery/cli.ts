@@ -29,11 +29,11 @@ const nextAction = (phase: Phase): string => {
     case 'pr-registration':
       return 'Operator: register or update the PR, then submit PR number and HEAD SHA'
     case 'review':
-      return 'Reviewer: submit approved, changes-requested, or waiting for the current PR SHA'
+      return 'Reviewer: submit approved, changes-requested, or waiting for the current PR SHA; if its head changes, submit head-changed'
     case 'approval':
-      return 'Operator: approve the current PR and SHA, then submit approved'
+      return 'Operator: approve the current PR and SHA, then submit approved; if its head changes, submit head-changed'
     case 'merge-confirmation':
-      return 'Operator: merge using existing procedures, then submit the PR and merge commit evidence'
+      return 'Operator: merge using existing procedures, then submit the PR and merge commit evidence; if its head changes before merge, submit head-changed'
     case 'final-check':
       return 'Operator: verify the actual merged PR and submit final-checked'
     case 'complete':
