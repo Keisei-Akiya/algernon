@@ -7,5 +7,7 @@ export default defineConfig({
     name: 'algernon',
     compatibilityDate: '2026-12-26',
     entrypoint,
+    workersDev: true,
+    previewUrls: true,
   },
 })
