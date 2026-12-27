@@ -4,6 +4,12 @@ export default defineConfig({
   plugins: ['typescript', 'unicorn', 'oxc', 'import'],
   categories: { correctness: 'error', suspicious: 'error' },
   options: { typeAware: true },
+  overrides: [
+    {
+      files: ['apps/api/cloudflare.config.ts'],
+      rules: { 'no-restricted-imports': 'off' },
+    },
+  ],
   rules: {
     'no-restricted-imports': [
       'error',

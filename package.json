@@ -3,6 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "pnpm --dir apps/api exec cf build",
+    "dev:api": "pnpm --dir apps/api exec cf dev",
+    "deploy": "pnpm --dir apps/api exec cf deploy",
+    "deploy:dry-run": "pnpm --dir apps/api exec cf deploy --dry-run",
+    "preview": "pnpm --dir apps/api exec cf previews deploy",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run lint:boundaries && pnpm run knip && pnpm run test",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c oxlint.config.ts --type-aware .",
@@ -27,5 +32,6 @@
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "packageManager": "pnpm@12.29.0"
 }
