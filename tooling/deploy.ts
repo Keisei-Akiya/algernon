@@ -10,11 +10,12 @@ const apiDirectory = fileURLToPath(new URL('../apps/api', import.meta.url))
 const migrationDirectory = '../../modules/practice/database/migrations'
 
 const runCf: CommandRunner = (args, cwd, env) => {
+  const captureOutput = args[0] === 'd1' && args[1] === 'list'
   const result = spawnSync('pnpm', ['--dir', apiDirectory, 'exec', 'cf', ...args], {
     cwd,
     env,
     encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: captureOutput ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'inherit', 'inherit'],
   })
   return {
     status: result.status,
@@ -40,6 +41,7 @@ export function deploy(role: DeployRole, runner: CommandRunner = runCf): void {
   if (role === 'preview' && databaseId === resolveD1DatabaseId(databases, D1_DATABASE_NAMES.production)) {
     throw new Error('Preview D1 database resolves to the production database')
   }
+  console.log(`${role}: D1 database ${databaseName}; migrations run before deploy.`)
   checked(runner, ['d1', 'migrations', 'apply', databaseId, '--dir', migrationDirectory], apiDirectory, {
     ...process.env,
     CI: 'true',

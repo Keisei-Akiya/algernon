@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { deploy, type DeployRole } from '#tooling/deploy.ts'
 
 type Invocation = { args: readonly string[]; cwd: string; env: NodeJS.ProcessEnv }
@@ -25,7 +25,12 @@ const runWith = (role: DeployRole, migrationStatus = 0): ReadonlyArray<Invocatio
 
 describe('deploy orchestration', () => {
   it('applies preview migrations before deploying with preview D1 id', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const invocations = runWith('preview')
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      'preview: D1 database algernon-db-preview; migrations run before deploy.',
+    )
+    log.mockRestore()
     expect(invocations.map(({ args }) => args)).toEqual([
       ['d1', 'list', '--fields', 'uuid,name'],
       ['d1', 'migrations', 'apply', 'preview-id', '--dir', '../../modules/practice/database/migrations'],
