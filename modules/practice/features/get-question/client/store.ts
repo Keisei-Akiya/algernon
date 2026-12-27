@@ -1,0 +1,25 @@
+import { createSignal } from 'solid-js'
+
+import { getQuestion } from '#modules/practice/features/get-question/client/api.ts'
+import type { Question } from '#modules/practice/features/get-question/contract.ts'
+
+export const createQuestionStore = () => {
+  const [question, setQuestion] = createSignal<Question>()
+  const [loading, setLoading] = createSignal(false)
+  const [error, setError] = createSignal('')
+
+  const load = async (after?: string): Promise<void> => {
+    setLoading(true)
+    setError('')
+    try {
+      setQuestion(await getQuestion(after))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '問題を読み込めませんでした。')
+      setQuestion(undefined)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return { question, loading, error, load }
+}

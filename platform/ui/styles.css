@@ -229,7 +229,8 @@ button.exam-card {
   stroke-width: 1.4;
   stroke-dasharray: 3 3;
 }
-.concept-map > text {
+.concept-map > text,
+.map-relations text {
   fill: var(--muted);
   font: 10px var(--font-body);
   text-anchor: middle;

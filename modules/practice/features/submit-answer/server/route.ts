@@ -1,13 +1,13 @@
 import { and, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
-import * as v from 'valibot'
 
 import { choices, questions } from '#modules/practice/database/schema.ts'
 import type { PracticeBindings } from '#modules/practice/contract.ts'
+import { answerRequestSchema, answerResponseSchema } from '#modules/practice/features/submit-answer/contract.ts'
 import { scoreChoice } from '#modules/practice/features/submit-answer/server/rules.ts'
+import * as v from 'valibot'
 
-const answerSchema = v.object({ choiceId: v.pipe(v.string(), v.minLength(1)) })
 const problem = (status: number, title: string, detail: string): Response =>
   new Response(JSON.stringify({ type: 'about:blank', title, status, detail }), {
     status,
@@ -17,7 +17,7 @@ const problem = (status: number, title: string, detail: string): Response =>
 export const registerSubmitAnswerRoute = (app: Hono<{ Bindings: PracticeBindings }>): void => {
   app.post('/api/questions/:questionId/answer', async (context) => {
     const payload: unknown = await context.req.json().catch(() => null)
-    const parsed = v.safeParse(answerSchema, payload)
+    const parsed = v.safeParse(answerRequestSchema, payload)
     if (!parsed.success) return problem(400, 'Bad Request', 'choiceId must be a non-empty string.')
     const database = context.env.DB
     if (!database) return problem(503, 'Service Unavailable', 'The question database is not configured.')
@@ -42,10 +42,12 @@ export const registerSubmitAnswerRoute = (app: Hono<{ Bindings: PracticeBindings
       .where(and(eq(choices.questionId, question.id), eq(choices.isCorrect, true)))
       .get()
     if (!correctChoice) return problem(500, 'Internal Server Error', 'An unexpected error occurred.')
-    return context.json({
-      correct: score.correct,
-      explanation: question.explanation,
-      correctChoiceId: correctChoice.id,
-    })
+    return context.json(
+      v.parse(answerResponseSchema, {
+        correct: score.correct,
+        explanation: question.explanation,
+        correctChoiceId: correctChoice.id,
+      }),
+    )
   })
 }

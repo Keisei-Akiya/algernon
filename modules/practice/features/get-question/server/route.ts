@@ -1,9 +1,11 @@
 import { asc, eq, gt } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
+import * as v from 'valibot'
 
 import { choices, questions } from '#modules/practice/database/schema.ts'
 import type { PracticeBindings } from '#modules/practice/contract.ts'
+import { questionSchema } from '#modules/practice/features/get-question/contract.ts'
 
 const problem = (status: number, title: string, detail: string): Response =>
   new Response(JSON.stringify({ type: 'about:blank', title, status, detail }), {
@@ -41,6 +43,6 @@ export const registerGetQuestionRoute = (app: Hono<{ Bindings: PracticeBindings 
       .where(eq(choices.questionId, question.id))
       .orderBy(asc(choices.id))
       .all()
-    return context.json({ id: question.id, prompt: question.prompt, choices: options })
+    return context.json(v.parse(questionSchema, { id: question.id, prompt: question.prompt, choices: options }))
   })
 }

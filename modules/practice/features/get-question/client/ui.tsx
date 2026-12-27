@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { createSignal, For, Show } from 'solid-js'
 import { Button } from '#platform/ui/button.tsx'
+import type { Question } from '#modules/practice/features/get-question/contract.ts'
 
-export type Question = { id: string; prompt: string; choices: { id: string; label: string }[] }
 export type QuizProps = {
   question: Question | undefined
   loading: boolean

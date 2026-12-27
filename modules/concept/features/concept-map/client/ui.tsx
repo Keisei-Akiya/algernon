@@ -32,15 +32,23 @@ export const ConceptMap = (props: ConceptMapProps): JSX.Element => {
             <path d="M280 168v56" />
             <path d="M115 146h136" />
           </g>
-          <text x="124" y="95">
-            分類
-          </text>
-          <text x="225" y="95">
-            前提
-          </text>
-          <text x="160" y="140">
-            対比
-          </text>
+          <g class="map-relations" aria-hidden="true">
+            <text x="138" y="101">
+              分類
+            </text>
+            <text x="230" y="101">
+              分類
+            </text>
+            <text x="86" y="205">
+              前提
+            </text>
+            <text x="280" y="205">
+              前提
+            </text>
+            <text x="184" y="142">
+              対比
+            </text>
+          </g>
           {nodes.map((node) => (
             <g
               class={`map-node ${active().id === node.id ? 'active' : ''}`}

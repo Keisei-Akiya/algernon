@@ -5,7 +5,7 @@ export type ResultProps = {
   correct: boolean
   choice: string
   correctChoice: string
-  reason: string
+  grading: JSX.Element
   explanation: string
   onMap: () => void
   onNext: () => void
@@ -36,12 +36,7 @@ export const Result = (props: ResultProps): JSX.Element => (
         <strong>{props.correctChoice}</strong>
       </p>
     </section>
-    <section class="grading-card">
-      <p class="eyebrow">AI採点</p>
-      <strong>AI採点は準備中（#36）</strong>
-      <p>あなたの理由</p>
-      <blockquote>{props.reason}</blockquote>
-    </section>
+    {props.grading}
     <section class="explanation">
       <h2>解説</h2>
       <p>{props.explanation}</p>
