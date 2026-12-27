@@ -15,11 +15,19 @@ const questionViewSchema = v.object({
 })
 const resultSchema = v.object({ correct: v.boolean(), explanation: v.string() })
 
-const problem = (status: number, title: string, detail: string) =>
-  new Response(JSON.stringify({ type: 'about:blank', title, status, detail }), {
+const problem = (status: number, detail: string) => {
+  const titles: Record<number, string> = {
+    400: 'Bad Request',
+    404: 'Not Found',
+    422: 'Unprocessable Content',
+    500: 'Internal Server Error',
+    503: 'Service Unavailable',
+  }
+  return new Response(JSON.stringify({ type: 'about:blank', title: titles[status], status, detail }), {
     status,
     headers: { 'content-type': 'application/problem+json' },
   })
+}
 
 const escapeHtml = (text: string): string =>
   text
@@ -37,9 +45,22 @@ const html = (body: string): Response =>
     },
   )
 
+app.onError((_error, context) => {
+  if (context.req.path.startsWith('/api/')) {
+    return problem(500, 'An unexpected error occurred.')
+  }
+  return html('<h1>エラーが発生しました</h1>')
+})
+
+app.notFound((context) =>
+  context.req.path.startsWith('/api/')
+    ? problem(404, 'The requested API resource was not found.')
+    : context.text('404 Not Found', 404),
+)
+
 app.get('/api/questions/current', async (context) => {
   const database = context.env.DB
-  if (!database) return problem(503, 'Database unavailable', 'The question database is not configured.')
+  if (!database) return problem(503, 'The question database is not configured.')
   const db = drizzle(database)
   const question = await db
     .select({ id: questions.id, prompt: questions.prompt })
@@ -47,7 +68,7 @@ app.get('/api/questions/current', async (context) => {
     .orderBy(questions.id)
     .limit(1)
     .get()
-  if (!question) return problem(404, 'Question not found', 'No question is available.')
+  if (!question) return problem(404, 'No question is available.')
   const options = await db
     .select({ id: choices.id, label: choices.label })
     .from(choices)
@@ -60,23 +81,23 @@ app.get('/api/questions/current', async (context) => {
 app.post('/api/questions/:questionId/answer', async (context) => {
   const payload: unknown = await context.req.json().catch(() => null)
   const parsed = v.safeParse(answerSchema, payload)
-  if (!parsed.success) return problem(400, 'Invalid request', 'choiceId must be a non-empty string.')
+  if (!parsed.success) return problem(400, 'choiceId must be a non-empty string.')
   const database = context.env.DB
-  if (!database) return problem(503, 'Database unavailable', 'The question database is not configured.')
+  if (!database) return problem(503, 'The question database is not configured.')
   const db = drizzle(database)
   const question = await db
     .select({ id: questions.id, explanation: questions.explanation })
     .from(questions)
     .where(eq(questions.id, context.req.param('questionId')))
     .get()
-  if (!question) return problem(422, 'Invalid choice', 'The choice does not belong to the requested question.')
+  if (!question) return problem(422, 'The choice does not belong to the requested question.')
   const choice = await db
     .select({ questionId: choices.questionId, isCorrect: choices.isCorrect })
     .from(choices)
     .where(eq(choices.id, parsed.output.choiceId))
     .get()
   const score = scoreChoice(question.id, choice)
-  if (!score.accepted) return problem(422, 'Invalid choice', 'The choice does not belong to the requested question.')
+  if (!score.accepted) return problem(422, 'The choice does not belong to the requested question.')
   return context.json({ correct: score.correct, explanation: question.explanation })
 })
 

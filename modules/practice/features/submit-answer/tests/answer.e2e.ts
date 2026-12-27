@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
+import { DatabaseSync } from 'node:sqlite'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { test, expect } from 'playwright/test'
 
-import { seedLocalDatabase } from '#tooling/practice-local-d1.ts'
+import { localDatabasePath, seedLocalDatabase } from '#tooling/practice-local-d1.ts'
 
 const root = process.cwd()
 const apiDirectory = resolve(root, 'apps/api')
@@ -125,12 +126,32 @@ test('AC-4, AC-5: reject another question choice and malformed request with prob
   })
   expect(wrongQuestion.status()).toBe(422)
   expect(wrongQuestion.headers()['content-type']).toContain('application/problem+json')
-  expect(await wrongQuestion.json()).toMatchObject({ status: 422, title: 'Invalid choice' })
+  expect(await wrongQuestion.json()).toMatchObject({
+    type: 'about:blank',
+    status: 422,
+    title: 'Unprocessable Content',
+    detail: 'The choice does not belong to the requested question.',
+  })
 
   const malformed = await request.post(`${server.baseUrl}/api/questions/q-harbor/answer`, { data: {} })
   expect(malformed.status()).toBe(400)
   expect(malformed.headers()['content-type']).toContain('application/problem+json')
-  expect(await malformed.json()).toMatchObject({ status: 400, title: 'Invalid request' })
+  expect(await malformed.json()).toMatchObject({
+    type: 'about:blank',
+    status: 400,
+    title: 'Bad Request',
+    detail: 'choiceId must be a non-empty string.',
+  })
+
+  const missing = await request.get(`${server.baseUrl}/api/missing`)
+  expect(missing.status()).toBe(404)
+  expect(missing.headers()['content-type']).toContain('application/problem+json')
+  expect(await missing.json()).toMatchObject({
+    type: 'about:blank',
+    status: 404,
+    title: 'Not Found',
+    detail: 'The requested API resource was not found.',
+  })
 })
 
 test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing problem JSON', async ({ request }) => {
@@ -140,8 +161,10 @@ test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing p
     expect(page.status()).toBe(200)
     const pageBody = await page.text()
     expect(pageBody).toContain('問題を表示できません')
+    expect(pageBody).toMatch(/^<!doctype html>/)
     expect(pageBody).not.toContain('application/problem+json')
     expect(pageBody).not.toContain('Database unavailable')
+    expect(pageBody).not.toContain('SQLITE_ERROR')
 
     const answerPage = await request.post(`${production.baseUrl}/answer`, {
       form: { questionId: 'q-harbor', choiceId: 'c-harbor-correct' },
@@ -149,14 +172,50 @@ test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing p
     expect(answerPage.status()).toBe(200)
     const answerBody = await answerPage.text()
     expect(answerBody).toContain('回答を確認できません')
+    expect(answerBody).toMatch(/^<!doctype html>/)
     expect(answerBody).not.toContain('application/problem+json')
     expect(answerBody).not.toContain('Database unavailable')
+    expect(answerBody).not.toContain('SQLITE_ERROR')
 
     const api = await request.get(`${production.baseUrl}/api/questions/current`)
     expect(api.status()).toBe(503)
     expect(api.headers()['content-type']).toContain('application/problem+json')
-    expect(await api.json()).toMatchObject({ status: 503, title: 'Database unavailable' })
+    expect(await api.json()).toMatchObject({
+      type: 'about:blank',
+      status: 503,
+      title: 'Service Unavailable',
+      detail: 'The question database is not configured.',
+    })
   } finally {
     await production.stop()
   }
+})
+
+test('unexpected API errors return a sanitized problem and screen errors stay HTML', async ({ request }) => {
+  assert.ok(server)
+  const database = new DatabaseSync(await localDatabasePath(stateDirectory))
+  try {
+    database.exec('PRAGMA foreign_keys = OFF; DROP TABLE choices; DROP TABLE questions')
+  } finally {
+    database.close()
+  }
+
+  const api = await request.get(`${server.baseUrl}/api/questions/current`)
+  expect(api.status()).toBe(500)
+  expect(api.headers()['content-type']).toContain('application/problem+json')
+  expect(await api.json()).toEqual({
+    type: 'about:blank',
+    status: 500,
+    title: 'Internal Server Error',
+    detail: 'An unexpected error occurred.',
+  })
+
+  const page = await request.get(server.baseUrl)
+  expect(page.status()).toBe(200)
+  const body = await page.text()
+  expect(body).toMatch(/^<!doctype html>/)
+  expect(body).toContain('問題を表示できません')
+  expect(body).not.toContain('application/problem+json')
+  expect(body).not.toContain('SQLITE_ERROR')
+  expect(body).not.toContain('no such table')
 })
