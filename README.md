@@ -9,7 +9,7 @@ Algernon is an early-stage TypeScript monorepo for a topic-agnostic practice app
 - `platform/database` is for reusable database infrastructure, not module-owned schema.
 - `tooling` contains repository checks.
 
-The planned practice features are `get-question` and `submit-answer`. Empty directories are only tracked with `.gitkeep`; no application behavior is implemented yet.
+The planned practice features are `get-question` and `submit-answer`. Empty directories are only tracked with `.gitkeep`; the API currently returns a fixed response as a Worker deployment scaffold, but no practice behavior is implemented yet.
 
 ## Local checks
 
@@ -17,6 +17,14 @@ Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`
 
 ## Deliberately omitted
 
-The source repository `yoru` has runtime and deployment-specific setup that is not meaningful for this empty scaffold. This repository therefore omits D1 migration tooling and migration files, Worker/Vite deployment configuration, deploy/preview scripts, generated Cloudflare bindings, oracle-gap checks, architecture-review automation, and app runtime dependencies. Add them with the first feature that needs them. No application secrets or data were copied.
+The source repository `yoru` has runtime and deployment-specific setup that is not meaningful for this scaffold. This repository omits D1 migration tooling and migration files, generated Cloudflare bindings, oracle-gap checks, architecture-review automation, and app runtime dependencies. Add the remaining setup with the first feature that needs it. No application secrets or data were copied.
 
-The source tree uses a small number of general checks adapted from `yoru`: dependency boundaries, source-comment prohibition, and test placement. `no-hardcoded-text` is intentionally omitted because the scaffold has no UI or localization model yet.
+The source tree uses general checks adapted from `yoru` for dependency boundaries, source-comment prohibition, and test placement. `no-hardcoded-text` is omitted because the scaffold has no UI or localization model yet.
+
+## Manual issue delivery
+
+Start `pnpm issue:delivery:server`, then `pnpm issue:delivery:worker`. Use `pnpm issue:delivery start <issue>`, `status <issue>`, and `submit <issue> <event.json>`.
+
+![Issue delivery の進行](docs/issue-delivery.svg)
+
+GitHub is read-only here; the operator performs all writes. Set `TEMPORAL_ADDRESS` to override `localhost:7233`. Run the real Temporal E2E suite with `pnpm issue:delivery:e2e`.

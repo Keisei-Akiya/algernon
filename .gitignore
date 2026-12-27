@@ -5,6 +5,7 @@
 .dev.vars.*
 !.dev.vars.example
 node_modules/
+.lake/
 dist/
 coverage/
 test-results/

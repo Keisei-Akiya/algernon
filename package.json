@@ -2,7 +2,18 @@
   "name": "algernon",
   "private": true,
   "type": "module",
+  "imports": {
+    "#modules/*": "./modules/*",
+    "#tooling/*": "./tooling/*"
+  },
   "scripts": {
+    "build": "pnpm --dir apps/api exec cf build",
+    "dev:api": "pnpm --dir apps/api exec cf dev",
+    "deploy": "pnpm --dir apps/api exec cf deploy",
+    "deploy:dry-run": "pnpm --dir apps/api exec cf deploy --dry-run",
+    "db:generate": "pnpm exec drizzle-kit generate",
+    "db:seed:local": "node --experimental-strip-types tooling/practice-local-d1.ts",
+    "preview": "pnpm --dir apps/api exec cf previews deploy",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run lint:boundaries && pnpm run knip && pnpm run test",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c oxlint.config.ts --type-aware .",
@@ -12,11 +23,24 @@
     "knip": "bun --bun node_modules/knip/bin/knip.js",
     "test": "vitest run",
     "e2e": "playwright test --config playwright.config.ts",
-    "verify:formal": "node --experimental-strip-types tooling/verify-formal.ts"
+    "verify:formal": "node --experimental-strip-types tooling/verify-formal.ts",
+    "issue:delivery": "node --experimental-strip-types tooling/issue-delivery/cli.ts",
+    "issue:delivery:server": "node --experimental-strip-types tooling/issue-delivery/server.ts",
+    "issue:delivery:worker": "node --experimental-strip-types tooling/issue-delivery/worker.ts",
+    "issue:delivery:e2e": "vitest run tooling/tests/issue-delivery.e2e.test.ts tooling/tests/issue-delivery-server.e2e.test.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
+    "@temporalio/client": "1.28.0",
+    "@temporalio/proto": "1.28.0",
+    "@temporalio/testing": "1.28.0",
+    "@temporalio/worker": "1.28.0",
+    "@temporalio/workflow": "1.28.0",
     "@types/node": "22",
     "dependency-cruiser": "^18.9.1",
+    "drizzle-kit": "^0.31.11",
     "fast-check": "^4.11.1",
     "knip": "^6.57.0",
     "lefthook": "^2.3.3",
@@ -27,5 +51,6 @@
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "packageManager": "pnpm@12.29.0"
 }
