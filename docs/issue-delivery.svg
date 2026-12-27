@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="720" viewBox="0 0 1360 720" role="img" aria-labelledby="title description">
+  <title id="title">Issue delivery の進行</title>
+  <desc id="description">Temporal server と worker の起動後、手動 start から最終確認まで進む Issue delivery の状態遷移。</desc>
+  <rect width="1360" height="720" fill="#ffffff"/>
+  <style>
+    text { font-family: "Noto Sans CJK JP", sans-serif; fill: #172033; }
+    .node { fill: #f4f7fb; stroke: #243b53; stroke-width: 2; rx: 12; }
+    .pre { fill: #e9f4ff; stroke: #2563a6; stroke-width: 2; rx: 12; }
+    .done { fill: #e8f7ed; stroke: #287a45; stroke-width: 2; rx: 12; }
+    .flow { fill: none; stroke: #34495e; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .return { fill: none; stroke: #ad5b14; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .label { font-size: 18px; font-weight: 600; }
+    .small { font-size: 16px; font-weight: 600; }
+  </style>
+  <text x="680" y="40" text-anchor="middle" font-size="24" font-weight="700">Issue delivery の進行</text>
+  <text x="60" y="91" class="small">事前に起動</text>
+  <rect x="170" y="62" width="220" height="58" class="pre"/>
+  <text x="280" y="98" text-anchor="middle" class="label">Temporal server</text>
+  <path d="M390 91 H455" class="flow"/>
+  <path d="M455 91 l-12 -7 v14 z" fill="#34495e"/>
+  <rect x="455" y="62" width="190" height="58" class="pre"/>
+  <text x="550" y="98" text-anchor="middle" class="label">Worker</text>
+  <path d="M550 120 V162 H115 V208" class="flow"/>
+  <path d="M115 208 l-7 -12 h14 z" fill="#34495e"/>
+  <rect x="40" y="208" width="150" height="76" class="node"/>
+  <text x="115" y="241" text-anchor="middle" class="label">手動 start</text>
+  <text x="115" y="266" text-anchor="middle" class="small">Issue を開始</text>
+  <rect x="235" y="208" width="180" height="76" class="node"/>
+  <text x="325" y="241" text-anchor="middle" class="label">受け入れ基準</text>
+  <text x="325" y="266" text-anchor="middle" class="small">とテスト</text>
+  <rect x="460" y="208" width="150" height="76" class="node"/>
+  <text x="535" y="253" text-anchor="middle" class="label">実装</text>
+  <rect x="655" y="208" width="150" height="76" class="node"/>
+  <text x="730" y="253" text-anchor="middle" class="label">全検証</text>
+  <rect x="850" y="208" width="150" height="76" class="node"/>
+  <text x="925" y="253" text-anchor="middle" class="label">PR 登録</text>
+  <rect x="1045" y="208" width="150" height="76" class="node"/>
+  <text x="1120" y="253" text-anchor="middle" class="label">レビュー</text>
+  <path d="M190 246 H235 M415 246 H460 M610 246 H655 M805 246 H850 M1000 246 H1045" class="flow"/>
+  <path d="M235 246 l-12 -7 v14 z M460 246 l-12 -7 v14 z M655 246 l-12 -7 v14 z M850 246 l-12 -7 v14 z M1045 246 l-12 -7 v14 z" fill="#34495e"/>
+  <path d="M1120 208 C1120 157 1185 157 1185 208" class="flow"/>
+  <path d="M1185 208 l-8 -11 h14 z" fill="#34495e"/>
+  <text x="1152" y="151" text-anchor="middle" class="small">待機: レビュー継続</text>
+  <path d="M1120 284 V380 H535 V284" class="return"/>
+  <path d="M535 284 l-7 12 h14 z" fill="#ad5b14"/>
+  <rect x="595" y="353" width="115" height="32" fill="#ffffff"/>
+  <text x="652" y="375" text-anchor="middle" class="small" fill="#8b4513">要修正</text>
+  <path d="M1120 284 V465" class="flow"/>
+  <path d="M1120 465 l-7 -12 h14 z" fill="#34495e"/>
+  <rect x="1045" y="465" width="150" height="76" class="node"/>
+  <text x="1120" y="510" text-anchor="middle" class="label">承認</text>
+  <rect x="830" y="465" width="150" height="76" class="node"/>
+  <text x="905" y="510" text-anchor="middle" class="label">マージ確認</text>
+  <rect x="615" y="465" width="150" height="76" class="node"/>
+  <text x="690" y="510" text-anchor="middle" class="label">最終確認</text>
+  <rect x="400" y="465" width="150" height="76" class="done"/>
+  <text x="475" y="510" text-anchor="middle" class="label">完了</text>
+  <path d="M1045 503 H980 M830 503 H765 M615 503 H550" class="flow"/>
+  <path d="M980 503 l12 -7 v14 z M765 503 l12 -7 v14 z M550 503 l12 -7 v14 z" fill="#34495e"/>
+</svg>

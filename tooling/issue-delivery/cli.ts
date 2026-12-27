@@ -1,10 +1,17 @@
 import { Client, Connection, WorkflowExecutionAlreadyStartedError } from '@temporalio/client'
+import temporalProtoPackage from '@temporalio/proto'
 import { readFile } from 'node:fs/promises'
 import { issueDelivery, getDeliveryState, submitDeliveryEvent } from '#tooling/issue-delivery/workflow.ts'
 import { assertEventEvidence, assertOpenIssue } from '#tooling/issue-delivery/github.ts'
 import { repository, isEvent, type IssueRef, type Phase } from '#tooling/issue-delivery/model.ts'
+import { hasFreshPoller } from '#tooling/issue-delivery/readiness.ts'
+
+const temporalProto = temporalProtoPackage.temporal
 
 const taskQueue = 'issue-delivery'
+const serverCommand = 'pnpm issue:delivery:server'
+const workerCommand = 'pnpm issue:delivery:worker'
+const namespace = process.env['TEMPORAL_NAMESPACE'] ?? 'default'
 const ref = (value: string): IssueRef => {
   const number = Number(value)
   if (!Number.isSafeInteger(number) || number < 1) throw new Error('issue number must be a positive integer')
@@ -36,8 +43,27 @@ const nextAction = (phase: Phase): string => {
   }
 }
 const client = async (): Promise<{ connection: Connection; temporal: Client }> => {
-  const connection = await Connection.connect({ address: process.env['TEMPORAL_ADDRESS'] ?? 'localhost:7233' })
-  return { connection, temporal: new Client({ connection }) }
+  try {
+    const connection = await Connection.connect({ address: process.env['TEMPORAL_ADDRESS'] ?? 'localhost:7233' })
+    return { connection, temporal: new Client({ connection }) }
+  } catch (error) {
+    throw new Error(`Cannot connect to the Temporal server. Start it with ${serverCommand}`, { cause: error })
+  }
+}
+const assertWorker = async (temporal: Client): Promise<void> => {
+  const hasWorker = await temporal.workflowService
+    .describeTaskQueue({
+      namespace,
+      taskQueue: { name: taskQueue },
+      taskQueueType: temporalProto.api.enums.v1.TaskQueueType.TASK_QUEUE_TYPE_WORKFLOW,
+    })
+    .then(({ pollers }) => hasFreshPoller(pollers ?? [], Date.now()))
+    .catch((error: unknown) => {
+      throw new Error(`Cannot reach the Temporal server. Start it with ${serverCommand}`, { cause: error })
+    })
+  if (!hasWorker) {
+    throw new Error(`No active Worker polls task queue "${taskQueue}". Start it with ${workerCommand}`)
+  }
 }
 
 const main = async (args: ReadonlyArray<string>): Promise<void> => {
@@ -46,6 +72,7 @@ const main = async (args: ReadonlyArray<string>): Promise<void> => {
   const issue = ref(number)
   const { connection, temporal } = await client()
   try {
+    await assertWorker(temporal)
     if (command === 'start') {
       await assertOpenIssue(issue)
       try {
@@ -91,4 +118,7 @@ const main = async (args: ReadonlyArray<string>): Promise<void> => {
   }
 }
 
-await main(process.argv.slice(2))
+await main(process.argv.slice(2)).catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+  process.exitCode = 1
+})
