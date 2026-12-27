@@ -133,11 +133,25 @@ test('AC-4, AC-5: reject another question choice and malformed request with prob
   expect(await malformed.json()).toMatchObject({ status: 400, title: 'Invalid request' })
 })
 
-test('AC-6: production mode starts without D1 and serves 200 with API 503 problem+json', async ({ request }) => {
+test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing problem JSON', async ({ request }) => {
   const production = await startServer('production')
   try {
     const page = await request.get(production.baseUrl)
     expect(page.status()).toBe(200)
+    const pageBody = await page.text()
+    expect(pageBody).toContain('問題を表示できません')
+    expect(pageBody).not.toContain('application/problem+json')
+    expect(pageBody).not.toContain('Database unavailable')
+
+    const answerPage = await request.post(`${production.baseUrl}/answer`, {
+      form: { questionId: 'q-harbor', choiceId: 'c-harbor-correct' },
+    })
+    expect(answerPage.status()).toBe(200)
+    const answerBody = await answerPage.text()
+    expect(answerBody).toContain('回答を確認できません')
+    expect(answerBody).not.toContain('application/problem+json')
+    expect(answerBody).not.toContain('Database unavailable')
+
     const api = await request.get(`${production.baseUrl}/api/questions/current`)
     expect(api.status()).toBe(503)
     expect(api.headers()['content-type']).toContain('application/problem+json')

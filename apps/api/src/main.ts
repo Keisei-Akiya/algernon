@@ -82,7 +82,7 @@ app.post('/api/questions/:questionId/answer', async (context) => {
 
 app.get('/', async (context) => {
   const response = await app.request('/api/questions/current', undefined, context.env)
-  if (!response.ok) return html(`<h1>問題を表示できません</h1><p>${escapeHtml(await response.text())}</p>`)
+  if (!response.ok) return html('<h1>問題を表示できません</h1>')
   const question = v.parse(questionViewSchema, await response.json())
   const options = question.choices
     .map(
@@ -109,7 +109,7 @@ app.post('/answer', async (context) => {
     },
     context.env,
   )
-  if (!response.ok) return html(`<h1>回答を確認できません</h1><p>${escapeHtml(await response.text())}</p>`)
+  if (!response.ok) return html('<h1>回答を確認できません</h1>')
   const result = v.parse(resultSchema, await response.json())
   return html(`<h1>${result.correct ? '正解' : '不正解'}</h1><p>${escapeHtml(result.explanation)}</p>`)
 })
