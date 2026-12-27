@@ -1,15 +1,15 @@
 # Algernon
 
-Algernon is an early-stage TypeScript monorepo for a topic-agnostic practice app. The planned application stack is SolidJS for the web app, Hono on Cloudflare Workers for the API, Cloudflare D1 for persistence, and Drizzle for schema access. Runtime packages are intentionally absent until application code needs them.
+Algernon is a smartphone-first certification study app. Its Solid 2 client serves a learning-target list, a concept map, a question flow backed by Cloudflare D1, and answer results. The API runs on Cloudflare Workers with Hono and Drizzle.
 
 ## Layout
 
-- `apps/web` and `apps/api` are application entry points.
-- `modules/practice` owns practice-domain code. `database` holds module schema; each capability belongs in `features/<feature-name>`.
-- `platform/database` is for reusable database infrastructure, not module-owned schema.
-- `tooling` contains repository checks.
+- `apps/web/src` composes the Solid 2 client; `apps/api` owns the single Worker entry, Vite configuration, and SPA HTML entry.
+- `modules/exam`, `modules/concept`, and `modules/practice` own domain features. Each feature's client UI lives in `features/<feature-name>/client`; module entry files are the only application-facing imports.
+- `platform/ui` owns reusable UI primitives and the Solarized design tokens; it contains no business logic.
+- `tooling` contains repository checks and local D1 setup.
 
-The planned practice features are `get-question` and `submit-answer`. Empty directories are only tracked with `.gitkeep`; the API currently returns a fixed response as a Worker deployment scaffold, but no practice behavior is implemented yet.
+The app uses the real question API for quiz and results. The concept map is a fixture in the concept module; concept filtering is not connected to the question data. AI grading is not implemented (#36), so results show a pending notice and the learner's submitted reason without inventing a grade.
 
 ## Deployment and D1
 

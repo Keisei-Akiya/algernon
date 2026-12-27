@@ -29,6 +29,38 @@ export default {
       to: { path: '^modules/', pathNot: '^modules/[^/]+/(client|server)\\.ts$' },
     },
     {
+      name: 'modules-through-entries',
+      severity: 'error',
+      from: { path: '^modules/([^/]+)/' },
+      to: { path: '^modules/', pathNot: ['^modules/$1/', '^modules/[^/]+/(client|server)\\.ts$'] },
+    },
+    {
+      name: 'client-entry-no-server',
+      severity: 'error',
+      from: { path: '^modules/([^/]+)/client\\.ts$' },
+      to: { path: ['^modules/$1/server\\.ts$', '^modules/$1/features/[^/]+/server/'] },
+    },
+    {
+      name: 'server-entry-no-client',
+      severity: 'error',
+      from: { path: '^modules/([^/]+)/server\\.ts$' },
+      to: { path: ['^modules/$1/client\\.ts$', '^modules/$1/features/[^/]+/client/'] },
+    },
+    {
+      name: 'feature-file-names',
+      severity: 'error',
+      from: {
+        path: '^modules/[^/]+/features/[^/]+/',
+        pathNot: [
+          '^modules/[^/]+/features/[^/]+/client/(ui|messages|view|state|api|store)\\.tsx?$',
+          '^modules/[^/]+/features/[^/]+/server/(route|rules|handler|persistence)\\.ts$',
+          '^modules/[^/]+/features/[^/]+/contract\\.ts$',
+          '^modules/[^/]+/features/[^/]+/tests/',
+        ],
+      },
+      to: {},
+    },
+    {
       name: 'feature-no-other-feature',
       severity: 'error',
       from: { path: '^modules/([^/]+)/features/([^/]+)/' },
@@ -37,6 +69,7 @@ export default {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
+    exclude: { path: '(^|/)\\.cloudflare/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
   },
