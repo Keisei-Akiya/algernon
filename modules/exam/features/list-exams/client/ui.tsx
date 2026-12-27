@@ -1,4 +1,7 @@
 import type { JSX } from '@solidjs/web'
+import { createSignal, For, Show } from 'solid-js'
+import { Input } from '#platform/ui/input.tsx'
+import { exams, filterExams, providers, type Provider } from '#modules/exam/domain.ts'
 
 export type ExamListProps = {
   onOpen: () => void
@@ -6,32 +9,72 @@ export type ExamListProps = {
   hasLastPosition: boolean
 }
 
-export const ExamList = (props: ExamListProps): JSX.Element => (
-  <main class="screen">
-    <h1>学習対象</h1>
-    <p class="intro">学びたい資格を選んでください。</p>
-    <button class="exam-card featured" onClick={props.onOpen}>
-      <span class="card-kicker">資格試験</span>
-      <strong>宅地建物取引士</strong>
-      <span class="exam-meta">概念 42　·　問題 180</span>
-      <span class="card-link">
-        概念マップを見る <span aria-hidden="true">→</span>
-      </span>
-    </button>
-    {props.hasLastPosition && (
-      <button class="resume" onClick={props.onResume}>
-        前回の続きから
-      </button>
-    )}
-    <section class="exam-card unavailable" aria-label="司法書士（準備中）">
-      <span class="card-kicker">資格試験</span>
-      <strong>司法書士</strong>
-      <span class="exam-meta">（準備中）</span>
-    </section>
-    <section class="exam-card unavailable" aria-label="行政書士（準備中）">
-      <span class="card-kicker">資格試験</span>
-      <strong>行政書士</strong>
-      <span class="exam-meta">（準備中）</span>
-    </section>
-  </main>
-)
+const filters: readonly (Provider | 'すべて')[] = ['すべて', ...providers]
+
+export const ExamList = (props: ExamListProps): JSX.Element => {
+  const [provider, setProvider] = createSignal<Provider | 'すべて'>('すべて')
+  const [query, setQuery] = createSignal('')
+  const visibleExams = () => filterExams(exams, provider(), query())
+
+  return (
+    <main class="screen exam-screen">
+      <h1>学習対象</h1>
+      <p class="intro">資格を選んで学習を始めます。</p>
+      <div class="exam-controls">
+        <label class="search-label" for="exam-search">
+          資格名・コードで検索
+        </label>
+        <Input
+          id="exam-search"
+          class="exam-search"
+          type="search"
+          value={query()}
+          onValueChange={(value) => setQuery(value)}
+          placeholder="例: AZ-900"
+        />
+        <div class="provider-filters" role="group" aria-label="提供元で絞り込む">
+          <For each={filters}>
+            {(item) => (
+              <button
+                class="provider-filter"
+                type="button"
+                aria-pressed={provider() === item ? 'true' : 'false'}
+                onClick={() => {
+                  setProvider(item)
+                }}
+              >
+                {item}
+              </button>
+            )}
+          </For>
+        </div>
+      </div>
+      <Show when={props.hasLastPosition}>
+        <button class="resume" type="button" onClick={props.onResume}>
+          前回の続きから
+        </button>
+      </Show>
+      <section class="exam-list" aria-label="資格一覧">
+        <For each={visibleExams()}>
+          {(exam) => (
+            <article class={`exam-row ${exam.sample ? 'exam-row-sample' : ''}`}>
+              <div class="exam-row-main">
+                <span class="exam-provider">{exam.provider}</span>
+                <strong>{exam.code ? `${exam.code} ${exam.name}` : exam.name}</strong>
+              </div>
+              <Show when={exam.sample} fallback={<span class="exam-state">準備中</span>}>
+                <button class="sample-open" type="button" onClick={props.onOpen}>
+                  <span>見本</span>
+                  <span>マップを見る</span>
+                </button>
+              </Show>
+            </article>
+          )}
+        </For>
+        <Show when={visibleExams().length === 0}>
+          <p class="empty-exams">一致する資格がありません。条件を変えてください。</p>
+        </Show>
+      </section>
+    </main>
+  )
+}

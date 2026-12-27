@@ -47,7 +47,7 @@ const moduleRoles: Record<ModuleRole, string> = {
 }
 
 const allowedImports: Record<FeatureRole, ReadonlyArray<FeatureRole | ModuleRole>> = {
-  ui: ['contract', 'messages', 'store', 'view'],
+  ui: ['contract', 'messages', 'store', 'view', 'domain'],
   messages: ['labels'],
   view: [],
   state: ['contract'],

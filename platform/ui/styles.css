@@ -138,43 +138,97 @@ h2 {
   color: var(--muted);
   font-size: 14px;
 }
-.exam-card {
-  width: 100%;
-  min-height: 126px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  padding: 16px;
-  margin: 0 0 12px;
-  text-align: left;
+.exam-controls {
+  margin-bottom: 16px;
 }
-button.exam-card {
-  color: inherit;
-}
-.featured {
-  border-color: var(--solar-blue);
-  box-shadow: var(--glass-shadow);
-}
-.card-kicker,
-.exam-meta {
-  font-size: 12px;
-  color: var(--muted);
-}
-.exam-card strong {
-  font-size: 18px;
-  font-weight: 600;
-}
-.card-link {
-  color: var(--accent);
+.search-label {
+  display: block;
   font-size: 13px;
-  margin-top: 9px;
+  font-weight: 600;
+  margin-bottom: 6px;
 }
-.unavailable {
-  opacity: 0.68;
+.exam-search {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 8px 11px;
+}
+.provider-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+.provider-filter {
+  min-height: 38px;
+  padding: 5px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 13px;
+}
+.provider-filter[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-on);
+}
+.exam-list {
+  border-top: 1px solid var(--border-soft);
+}
+.exam-row {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--border-soft);
+  padding: 10px 2px;
+}
+.exam-row-sample {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+}
+.exam-row-main {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.exam-row-main strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.exam-provider,
+.exam-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+.exam-state {
+  flex: 0 0 auto;
+}
+.sample-open {
+  min-height: 44px;
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  gap: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  padding: 2px 0 2px 8px;
+  font-size: 12px;
+}
+.sample-open span:first-child {
+  color: var(--muted);
+  font-size: 11px;
+}
+.empty-exams {
+  color: var(--muted);
+  padding: 16px 2px;
+  margin: 0;
 }
 .resume {
   min-height: 44px;
@@ -191,6 +245,11 @@ button.exam-card {
   background: transparent;
   color: var(--accent);
   margin: -8px 0 8px;
+}
+.map-sample-note {
+  color: var(--muted);
+  font-size: 13px;
+  margin: -3px 0 12px;
 }
 .map-wrap {
   background: var(--surface);
@@ -209,8 +268,10 @@ button.exam-card {
   stroke-width: 1.4;
   stroke-dasharray: 3 3;
 }
-.concept-map > text,
-.map-relations text {
+.map-relations .relation rect {
+  fill: var(--surface);
+}
+.map-relations .relation text {
   fill: var(--muted);
   font: 10px var(--font-body);
   text-anchor: middle;

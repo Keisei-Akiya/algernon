@@ -23,7 +23,7 @@ const RootView = () => {
           algernon
         </Link>
         <Show when={location().pathname !== '/'}>
-          <span class="topbar-mark">宅地建物取引士</span>
+          <span class="topbar-mark">AZ-900 見本</span>
         </Show>
       </header>
       <Outlet />
