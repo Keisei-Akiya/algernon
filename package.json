@@ -25,14 +25,16 @@
     "e2e": "playwright test --config playwright.config.ts",
     "verify:formal": "node --experimental-strip-types tooling/verify-formal.ts",
     "issue:delivery": "node --experimental-strip-types tooling/issue-delivery/cli.ts",
+    "issue:delivery:server": "node --experimental-strip-types tooling/issue-delivery/server.ts",
     "issue:delivery:worker": "node --experimental-strip-types tooling/issue-delivery/worker.ts",
-    "issue:delivery:e2e": "vitest run tooling/tests/issue-delivery.e2e.test.ts"
+    "issue:delivery:e2e": "vitest run tooling/tests/issue-delivery.e2e.test.ts tooling/tests/issue-delivery-server.e2e.test.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@temporalio/client": "1.28.0",
+    "@temporalio/proto": "1.28.0",
     "@temporalio/testing": "1.28.0",
     "@temporalio/worker": "1.28.0",
     "@temporalio/workflow": "1.28.0",
