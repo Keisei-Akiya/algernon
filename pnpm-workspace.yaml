@@ -1,4 +1,6 @@
 packages:
   - apps/*
 allowBuilds:
+  '@swc/core': true
   lefthook: true
+  protobufjs: true

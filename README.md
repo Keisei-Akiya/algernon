@@ -20,3 +20,7 @@ Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`
 The source repository `yoru` has runtime and deployment-specific setup that is not meaningful for this empty scaffold. This repository therefore omits D1 migration tooling and migration files, Worker/Vite deployment configuration, deploy/preview scripts, generated Cloudflare bindings, oracle-gap checks, architecture-review automation, and app runtime dependencies. Add them with the first feature that needs them. No application secrets or data were copied.
 
 The source tree uses a small number of general checks adapted from `yoru`: dependency boundaries, source-comment prohibition, and test placement. `no-hardcoded-text` is intentionally omitted because the scaffold has no UI or localization model yet.
+
+## Manual issue delivery
+
+Run a Temporal server and start `pnpm issue:delivery:worker`. Start or inspect one workflow with `pnpm issue:delivery start <issue>`, `pnpm issue:delivery status <issue>`, then submit an event JSON file with `pnpm issue:delivery submit <issue> <event.json>`. This is read-only against GitHub; `gh` verifies the issue/PR state and the operator performs all GitHub writes outside this tool. Workflow IDs are stable per issue and cannot be reused after completion. Set `TEMPORAL_ADDRESS` to override `localhost:7233`. Run the real Temporal E2E suite with `pnpm issue:delivery:e2e`.

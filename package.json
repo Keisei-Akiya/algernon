@@ -2,6 +2,9 @@
   "name": "algernon",
   "private": true,
   "type": "module",
+  "imports": {
+    "#tooling/*": "./tooling/*"
+  },
   "scripts": {
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run lint:boundaries && pnpm run knip && pnpm run test",
     "typecheck": "tsc --noEmit",
@@ -12,9 +15,16 @@
     "knip": "bun --bun node_modules/knip/bin/knip.js",
     "test": "vitest run",
     "e2e": "playwright test --config playwright.config.ts",
-    "verify:formal": "node --experimental-strip-types tooling/verify-formal.ts"
+    "verify:formal": "node --experimental-strip-types tooling/verify-formal.ts",
+    "issue:delivery": "node --experimental-strip-types tooling/issue-delivery/cli.ts",
+    "issue:delivery:worker": "node --experimental-strip-types tooling/issue-delivery/worker.ts",
+    "issue:delivery:e2e": "vitest run tooling/tests/issue-delivery.e2e.test.ts"
   },
   "devDependencies": {
+    "@temporalio/client": "1.28.0",
+    "@temporalio/testing": "1.28.0",
+    "@temporalio/worker": "1.28.0",
+    "@temporalio/workflow": "1.28.0",
     "@types/node": "22",
     "dependency-cruiser": "^18.9.1",
     "fast-check": "^4.11.1",
