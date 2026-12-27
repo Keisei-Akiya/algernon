@@ -136,6 +136,17 @@ describe('head change events', () => {
         sha: sha1,
         decision: { kind: 'waiting', detail: 'pending' },
       })
+      await expect(
+        submit(handle, { kind: 'head-changed', phase: 'review', round: 1, number: 82, sha: sha1 }),
+      ).rejects.toThrow()
+      await expect(
+        submit(handle, { kind: 'head-changed', phase: 'review', round: 2, number: 82, sha: sha2 }),
+      ).rejects.toThrow()
+      await expect(
+        handle.executeUpdate(submitDeliveryEvent, {
+          args: [{ kind: 'head-changed', phase: 'verification', round: 1, number: 82, sha: sha2 }],
+        }),
+      ).rejects.toThrow()
       await submit(handle, { kind: 'head-changed', phase: 'review', round: 1, number: 82, sha: sha2 })
       expect(await handle.query(getDeliveryState)).toMatchObject({
         phase: 'verification',
