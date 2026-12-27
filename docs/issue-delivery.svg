@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1360" height="720" viewBox="0 0 1360 720" role="img" aria-labelledby="title description">
   <title id="title">Issue delivery の進行</title>
-  <desc id="description">Temporal server と worker の起動後、手動 start から最終確認まで進む Issue delivery の状態遷移。</desc>
+  <desc id="description">Temporal server と worker の起動後、手動 start から最終確認まで進む Issue delivery の状態遷移。レビュー・承認・マージ確認中の PR head 変更は再検証へ戻る。</desc>
   <rect width="1360" height="720" fill="#ffffff"/>
   <style>
     text { font-family: "Noto Sans CJK JP", sans-serif; fill: #172033; }
@@ -57,4 +57,8 @@
   <text x="475" y="510" text-anchor="middle" class="label">完了</text>
   <path d="M1045 503 H980 M830 503 H765 M615 503 H550" class="flow"/>
   <path d="M980 503 l12 -7 v14 z M765 503 l12 -7 v14 z M550 503 l12 -7 v14 z" fill="#34495e"/>
+  <path d="M830 541 V612 H730 V296" class="return"/>
+  <path d="M730 296 l-7 12 h14 z" fill="#ad5b14"/>
+  <rect x="720" y="648" width="440" height="32" fill="#ffffff"/>
+  <text x="940" y="670" text-anchor="middle" class="small" fill="#8b4513">head-changed (review / approval / merge): 再検証</text>
 </svg>

@@ -23,6 +23,13 @@ export type Event =
   | { kind: 'pr-registered'; phase: 'pr-registration'; round: number; number: number; sha: string }
   | { kind: 'reviewed'; phase: 'review'; round: number; number: number; sha: string; decision: Decision }
   | { kind: 'approved'; phase: 'approval'; round: number; number: number; sha: string }
+  | {
+      kind: 'head-changed'
+      phase: 'review' | 'approval' | 'merge-confirmation'
+      round: number
+      number: number
+      sha: string
+    }
   | { kind: 'merged'; phase: 'merge-confirmation'; round: number; number: number; sha: string; mergeSha: string }
   | {
       kind: 'final-checked'
@@ -103,6 +110,7 @@ export const isEvent = (value: unknown): value is Event => {
     'pr-registered',
     'reviewed',
     'approved',
+    'head-changed',
     'merged',
     'final-checked',
   ].includes(value.kind)
@@ -116,6 +124,7 @@ export const assertEvent = (state: DeliveryState, event: Event): void => {
     'pr-registered',
     'reviewed',
     'approved',
+    'head-changed',
     'merged',
     'final-checked',
   ]
@@ -130,7 +139,12 @@ export const assertEvent = (state: DeliveryState, event: Event): void => {
     merged: 'merge-confirmation',
     'final-checked': 'final-check',
   } as const
-  if (event.phase !== expectedPhase[event.kind] || event.phase !== state.phase || event.round !== state.round)
+  if (
+    (event.kind !== 'head-changed' && event.phase !== expectedPhase[event.kind]) ||
+    (event.kind === 'head-changed' && !['review', 'approval', 'merge-confirmation'].includes(event.phase)) ||
+    event.phase !== state.phase ||
+    event.round !== state.round
+  )
     throw new Error(`stale event: expected ${state.phase} round ${state.round}`)
   if (
     (event.kind === 'implemented' ||
@@ -138,6 +152,7 @@ export const assertEvent = (state: DeliveryState, event: Event): void => {
       event.kind === 'pr-registered' ||
       event.kind === 'reviewed' ||
       event.kind === 'approved' ||
+      event.kind === 'head-changed' ||
       event.kind === 'merged' ||
       event.kind === 'final-checked') &&
     (typeof event.sha !== 'string' || !validSha(event.sha))
@@ -165,6 +180,7 @@ export const assertEvent = (state: DeliveryState, event: Event): void => {
     (event.kind === 'pr-registered' ||
       event.kind === 'reviewed' ||
       event.kind === 'approved' ||
+      event.kind === 'head-changed' ||
       event.kind === 'merged' ||
       event.kind === 'final-checked') &&
     (!Number.isSafeInteger(event.number) || event.number < 1)
@@ -182,6 +198,14 @@ export const assertEvent = (state: DeliveryState, event: Event): void => {
     throw new Error('verification SHA does not match implementation SHA')
   if (event.kind === 'pr-registered' && state.implementationSha !== event.sha)
     throw new Error('PR SHA does not match implementation SHA')
+  if (
+    event.kind === 'head-changed' &&
+    (!state.pr ||
+      state.pr.number !== event.number ||
+      state.pr.sha !== state.implementationSha ||
+      event.sha === state.pr.sha)
+  )
+    throw new Error('head change must identify the current PR and a different head SHA')
   if (
     (event.kind === 'reviewed' ||
       event.kind === 'approved' ||
@@ -231,6 +255,20 @@ export const applyEvent = (state: DeliveryState, event: Event): DeliveryState =>
       }
       if (event.decision.kind === 'waiting') return { ...base, review: event.decision }
       return { ...base, review: event.decision, phase: 'approval' }
+    case 'head-changed': {
+      const changed = {
+        ...base,
+        implementationSha: event.sha,
+        round: state.round + 1,
+        revision: state.revision + 1,
+        phase: 'verification' as const,
+      }
+      delete changed.verification
+      delete changed.pr
+      delete changed.review
+      delete changed.mergeSha
+      return changed
+    }
     case 'approved':
       return { ...base, phase: 'merge-confirmation' }
     case 'merged':
