@@ -13,7 +13,6 @@ export type ResultProps = {
 
 export const Result = (props: ResultProps): JSX.Element => (
   <main class="screen">
-    <p class="eyebrow">宅地建物取引士 / 結果</p>
     <div class={`result-mark ${props.correct ? 'is-correct' : 'is-wrong'}`} aria-hidden="true">
       {props.correct ? (
         <svg viewBox="0 0 24 24">

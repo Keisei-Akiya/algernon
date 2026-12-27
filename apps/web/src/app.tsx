@@ -20,14 +20,13 @@ const RootView = () => {
     <div class="app-shell">
       <header class="topbar">
         <Link to="/" class="brand">
-          algernon<span>学びを、つなげる。</span>
+          algernon
         </Link>
         <Show when={location().pathname !== '/'}>
           <span class="topbar-mark">宅地建物取引士</span>
         </Show>
       </header>
       <Outlet />
-      <footer class="footer">学びのつながりを、ひとつずつ。</footer>
     </div>
   )
 }

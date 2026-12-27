@@ -122,25 +122,12 @@ h2 {
   text-decoration: none;
   color: var(--fg);
 }
-.brand span {
-  display: block;
-  font: 10px var(--font-body);
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  margin-top: 5px;
-}
 .topbar-mark {
   font-size: 11px;
   color: var(--muted);
 }
 .screen {
   padding: 0 0 20px;
-}
-.eyebrow {
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.09em;
-  margin: 0 0 9px;
 }
 .screen h1 {
   font-size: 29px;
@@ -196,13 +183,6 @@ button.exam-card {
   color: var(--accent);
   font-weight: 600;
   margin: -5px 0 12px;
-}
-.footer {
-  border-top: 1px solid var(--border-soft);
-  padding: 13px 0;
-  font-size: 11px;
-  color: var(--muted);
-  text-align: center;
 }
 .text-button {
   min-height: 44px;
@@ -277,7 +257,6 @@ button.exam-card {
 .explanation h2 {
   font-size: 20px;
 }
-.concept-detail p:not(.eyebrow),
 .explanation p {
   color: var(--muted);
   font-size: 13px;

@@ -19,7 +19,6 @@ export const Quiz = (props: QuizProps): JSX.Element => {
       <button class="text-button" onClick={props.onBack}>
         ‹ マップ
       </button>
-      <p class="eyebrow">宅地建物取引士 / 問題</p>
       <Show when={!props.loading} fallback={<p class="status">問題を読み込んでいます…</p>}>
         <Show
           when={props.question}

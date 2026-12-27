@@ -8,7 +8,6 @@ export type ExamListProps = {
 
 export const ExamList = (props: ExamListProps): JSX.Element => (
   <main class="screen">
-    <p class="eyebrow">ALGERNON / 学習をはじめる</p>
     <h1>学習対象</h1>
     <p class="intro">学びたい資格を選んでください。</p>
     <button class="exam-card featured" onClick={props.onOpen}>

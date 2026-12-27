@@ -20,9 +20,7 @@ export const ConceptMap = (props: ConceptMapProps): JSX.Element => {
       <button class="text-button" onClick={props.onBack}>
         ‹ 学習対象
       </button>
-      <p class="eyebrow">宅地建物取引士 / 概念マップ</p>
       <h1>権利関係</h1>
-      <p class="intro">概念を選んで、つながりをたどる</p>
       <div class="map-wrap">
         <svg class="concept-map" viewBox="0 0 368 306" role="img" aria-label="権利関係の概念マップ">
           <g class="links">
@@ -72,9 +70,7 @@ export const ConceptMap = (props: ConceptMapProps): JSX.Element => {
         </svg>
       </div>
       <section class="concept-detail" aria-live="polite">
-        <p class="eyebrow">選択中の概念</p>
         <h2>{active().title}</h2>
-        <p>権利関係を学ぶための基本概念です。関係する制度や要件を整理しましょう。</p>
         <Button onClick={props.onQuiz}>
           この概念の問題を解く <span aria-hidden="true">→</span>
         </Button>
