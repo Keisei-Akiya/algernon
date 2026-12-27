@@ -28,7 +28,10 @@ const availablePort = async (): Promise<number> => {
   return port
 }
 
-const startServer = async (mode: string): Promise<{ baseUrl: string; stop: () => Promise<void> }> => {
+const startServer = async (
+  mode: string,
+  persistDirectory = stateDirectory,
+): Promise<{ baseUrl: string; stop: () => Promise<void> }> => {
   const port = await availablePort()
   const server = spawn(
     process.execPath,
@@ -43,7 +46,7 @@ const startServer = async (mode: string): Promise<{ baseUrl: string; stop: () =>
       '--mode',
       mode,
     ],
-    { cwd: apiDirectory, env: { ...process.env, ALGERNON_PERSIST_STATE: stateDirectory }, stdio: 'inherit' },
+    { cwd: apiDirectory, env: { ...process.env, ALGERNON_PERSIST_STATE: persistDirectory }, stdio: 'inherit' },
   )
   const baseUrl = `http://127.0.0.1:${port}`
   const waitForServer = async () => {
@@ -174,8 +177,13 @@ test('AC-4, AC-5: reject another question choice and malformed request with prob
   expect(await outsideApi.text()).toBe('404 Not Found')
 })
 
-test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing problem JSON', async ({ request }) => {
-  const production = await startServer('production')
+test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing database details', async ({
+  request,
+}) => {
+  const productionStateDirectory = await mkdtemp(
+    resolve(process.env['TMPDIR'] ?? tmpdir(), 'algernon-practice-production-e2e-'),
+  )
+  const production = await startServer('production', productionStateDirectory)
   try {
     const page = await request.get(production.baseUrl)
     expect(page.status()).toBe(200)
@@ -185,6 +193,7 @@ test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing p
     expect(pageBody).not.toContain('application/problem+json')
     expect(pageBody).not.toContain('Database unavailable')
     expect(pageBody).not.toContain('SQLITE_ERROR')
+    expect(pageBody).not.toContain('no such table')
 
     const answerPage = await request.post(`${production.baseUrl}/answer`, {
       form: { questionId: 'q-harbor', choiceId: 'c-harbor-correct' },
@@ -196,18 +205,20 @@ test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing p
     expect(answerBody).not.toContain('application/problem+json')
     expect(answerBody).not.toContain('Database unavailable')
     expect(answerBody).not.toContain('SQLITE_ERROR')
+    expect(answerBody).not.toContain('no such table')
 
     const api = await request.get(`${production.baseUrl}/api/questions/current`)
-    expect(api.status()).toBe(503)
+    expect(api.status()).toBe(500)
     expect(api.headers()['content-type']).toContain('application/problem+json')
-    expect(await api.json()).toMatchObject({
+    expect(await api.json()).toEqual({
       type: 'about:blank',
-      status: 503,
-      title: 'Service Unavailable',
-      detail: 'The question database is not configured.',
+      status: 500,
+      title: 'Internal Server Error',
+      detail: 'An unexpected error occurred.',
     })
   } finally {
     await production.stop()
+    await rm(productionStateDirectory, { recursive: true, force: true })
   }
 })
 
