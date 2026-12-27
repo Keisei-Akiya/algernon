@@ -23,4 +23,8 @@ The source tree uses general checks adapted from `yoru` for dependency boundarie
 
 ## Manual issue delivery
 
-Run a Temporal server and start `pnpm issue:delivery:worker`. Start or inspect one workflow with `pnpm issue:delivery start <issue>`, `pnpm issue:delivery status <issue>`, then submit an event JSON file with `pnpm issue:delivery submit <issue> <event.json>`. This is read-only against GitHub; `gh` verifies the issue/PR state and the operator performs all GitHub writes outside this tool. Workflow IDs are stable per issue and cannot be reused after completion. Set `TEMPORAL_ADDRESS` to override `localhost:7233`. Run the real Temporal E2E suite with `pnpm issue:delivery:e2e`.
+Start `pnpm issue:delivery:server`, then `pnpm issue:delivery:worker`. Use `pnpm issue:delivery start <issue>`, `status <issue>`, and `submit <issue> <event.json>`.
+
+![Issue delivery の進行](docs/issue-delivery.svg)
+
+GitHub is read-only here; the operator performs all writes. Set `TEMPORAL_ADDRESS` to override `localhost:7233`. Run the real Temporal E2E suite with `pnpm issue:delivery:e2e`.
