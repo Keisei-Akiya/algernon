@@ -4,5 +4,5 @@ export const hasFreshPoller = (pollers: ReadonlyArray<{ lastAccessTime?: unknown
     const seconds = Number(Reflect.get(lastAccessTime, 'seconds') ?? 0)
     const nanos = Number(Reflect.get(lastAccessTime, 'nanos') ?? 0)
     const lastAccessMs = seconds * 1000 + nanos / 1_000_000
-    return Number.isFinite(lastAccessMs) && lastAccessMs <= nowMs && nowMs - lastAccessMs <= 30_000
+    return Number.isFinite(lastAccessMs) && lastAccessMs <= nowMs && nowMs - lastAccessMs <= 90_000
   })

@@ -118,9 +118,11 @@ it('checks server and worker processes and retains workflow state across server 
   expect(await cli(env, 'status', '930012')).toContain('"phase": "test-preparation"')
 }, 120_000)
 
-it('treats only recent poller timestamps as live', () => {
+it('treats pollers up to 90 seconds old as live', () => {
   const now = 10_000_000
   expect(hasFreshPoller([{ lastAccessTime: { seconds: now / 1000 } }], now)).toBe(true)
-  expect(hasFreshPoller([{ lastAccessTime: { seconds: (now - 30_001) / 1000 } }], now)).toBe(false)
+  expect(hasFreshPoller([{ lastAccessTime: { seconds: (now - 48_000) / 1000 } }], now)).toBe(true)
+  expect(hasFreshPoller([{ lastAccessTime: { seconds: (now - 70_000) / 1000 } }], now)).toBe(true)
+  expect(hasFreshPoller([{ lastAccessTime: { seconds: (now - 90_001) / 1000 } }], now)).toBe(false)
   expect(hasFreshPoller([{}], now)).toBe(false)
 })
