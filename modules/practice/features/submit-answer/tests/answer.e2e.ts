@@ -106,6 +106,7 @@ test('list → concept map → real quiz → correct and incorrect results → n
   await expect(page.getByRole('heading', { name: '学習対象' })).toBeVisible()
   await expect(page.getByText('AZ-900 Azure Fundamentals')).toBeVisible()
   await expect(page.getByText('準備中').first()).toBeVisible()
+  await expect(page.getByText('分野を見る', { exact: true })).toBeVisible()
   await expect(page.getByRole('article')).toHaveCount(15)
   const filters = page.locator('.provider-filter')
   await expect(filters).toHaveCount(6)

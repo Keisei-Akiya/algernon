@@ -73,7 +73,7 @@ export const ExamList = (props: ExamListProps): JSX.Element => {
               <Show when={exam.sample} fallback={<span class="exam-state">準備中</span>}>
                 <button class="sample-open" type="button" onClick={props.onOpen}>
                   <span>見本</span>
-                  <span>マップを見る</span>
+                  <span>分野を見る</span>
                 </button>
               </Show>
             </article>
