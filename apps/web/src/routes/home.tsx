@@ -9,7 +9,8 @@ export const HomeRoute = () => {
   return (
     <ExamList
       hasLastPosition={Boolean(getLastQuestion())}
-      onOpen={() => void navigate({ to: '/map' })}
+      onAdd={() => void navigate({ to: '/exams/new' })}
+      onEdit={(examId) => void navigate({ to: '/exams/$examId', params: { examId } })}
       onBrowseFields={() => void navigate({ to: '/map' })}
       onResume={() => {
         answer.reset()

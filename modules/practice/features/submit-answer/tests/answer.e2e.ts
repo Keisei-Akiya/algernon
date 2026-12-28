@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { test, expect } from 'playwright/test'
+import * as v from 'valibot'
 
 import { localDatabasePath, seedLocalDatabase } from '#tooling/practice-local-d1.ts'
 
@@ -313,4 +314,111 @@ test('list → concept map → real quiz → correct and incorrect results → n
     detail: 'An unexpected error occurred.',
   })
   expect(errors).toEqual([])
+})
+
+test('adds and edits exams, persists acquisition, and validates atomic catalog writes', async ({ page, request }) => {
+  assert.ok(server)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto(server.baseUrl, { timeout: 60_000 })
+  await expect(page.getByRole('heading', { name: '学習対象' })).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/exam-list.png`, fullPage: true })
+  await page.getByRole('button', { name: '資格を追加' }).click()
+  await expect(page.getByRole('heading', { name: '資格を追加' })).toBeVisible()
+  await expect(page.getByLabel('資格名')).toBeVisible()
+  await page.getByLabel('資格名').fill('架空クラウド運用資格')
+  await page.getByLabel('提供元').selectOption('azure')
+  await page.getByLabel('コード（任意）').fill('FICT-007')
+  await page.getByLabel('基礎').check()
+  await page.screenshot({ path: `${screenshotDirectory}/exam-edit.png`, fullPage: true })
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByRole('button', { name: '架空クラウド運用資格を編集' })).toBeVisible()
+  await page.getByRole('button', { name: '架空クラウド運用資格を編集' }).click()
+  await expect(page.getByRole('heading', { name: '資格を編集' })).toBeVisible()
+  await page.getByLabel('資格名').fill('架空クラウド運用資格 更新版')
+  await page.getByLabel('取得済み').check()
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByText('取得済み', { exact: true })).toBeVisible()
+  await expect(page.locator('.exam-list')).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/exam-acquired.png`, fullPage: true })
+  await page.reload()
+  await expect(page.getByRole('button', { name: '架空クラウド運用資格 更新版を編集' })).toBeVisible()
+  await expect(page.getByText('取得済み', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '分野から探す' }).click()
+  await expect(page.getByText('FICT-007')).toBeVisible()
+
+  const payload = {
+    providerId: 'azure',
+    name: '架空原子性確認資格',
+    code: 'FICT-008',
+    fields: ['基礎'],
+    acquired: false,
+  }
+  const jsonHeaders = { 'content-type': 'application/json' }
+  const unsupported = await request.post(`${server.baseUrl}/api/exams`, {
+    data: payload,
+    headers: { 'content-type': 'text/plain' },
+  })
+  expect(unsupported.status()).toBe(415)
+  expect(unsupported.headers()['content-type']).toContain('application/problem+json')
+  const malformed = await request.post(`${server.baseUrl}/api/exams`, { data: '{', headers: jsonHeaders })
+  expect(malformed.status()).toBe(400)
+  const invalidProvider = await request.post(`${server.baseUrl}/api/exams`, {
+    data: { ...payload, providerId: 'missing' },
+    headers: jsonHeaders,
+  })
+  expect(invalidProvider.status()).toBe(422)
+  const invalidField = await request.post(`${server.baseUrl}/api/exams`, {
+    data: { ...payload, fields: ['missing'] },
+    headers: jsonHeaders,
+  })
+  expect(invalidField.status()).toBe(422)
+  const missingExam = await request.put(`${server.baseUrl}/api/exams/missing`, { data: payload, headers: jsonHeaders })
+  expect(missingExam.status()).toBe(404)
+  const catalogSchema = v.object({
+    fields: v.array(v.object({ id: v.string() })),
+    exams: v.array(
+      v.object({
+        id: v.string(),
+        providerId: v.string(),
+        code: v.nullable(v.string()),
+        name: v.string(),
+        isSample: v.boolean(),
+        acquired: v.boolean(),
+        fields: v.array(v.string()),
+      }),
+    ),
+  })
+  const catalogResponse = await request.get(`${server.baseUrl}/api/catalog`)
+  const catalog = v.parse(catalogSchema, await catalogResponse.json())
+  const firstField = catalog.fields[0]
+  assert.ok(firstField)
+  const failedCreate = await request.post(`${server.baseUrl}/api/exams`, {
+    data: { ...payload, fields: [firstField.id, firstField.id] },
+    headers: jsonHeaders,
+  })
+  expect(failedCreate.status()).toBe(500)
+  const afterFailedCreate = v.parse(catalogSchema, await (await request.get(`${server.baseUrl}/api/catalog`)).json())
+  expect(afterFailedCreate.exams.some(({ name }) => name === payload.name)).toBe(false)
+  const validCreate = await request.post(`${server.baseUrl}/api/exams`, {
+    data: { ...payload, fields: [firstField.id] },
+    headers: jsonHeaders,
+  })
+  expect(validCreate.status()).toBe(201)
+  const { id } = v.parse(v.object({ id: v.string() }), await validCreate.json())
+  const failedUpdate = await request.put(`${server.baseUrl}/api/exams/${id}`, {
+    data: { ...payload, fields: [firstField.id, firstField.id], name: '更新失敗時に残る名前' },
+    headers: jsonHeaders,
+  })
+  expect(failedUpdate.status()).toBe(500)
+  const afterFailedUpdate = v.parse(catalogSchema, await (await request.get(`${server.baseUrl}/api/catalog`)).json())
+  expect(afterFailedUpdate.exams.find(({ id: examId }) => examId === id)).toEqual({
+    id,
+    providerId: 'azure',
+    code: 'FICT-008',
+    name: '架空原子性確認資格',
+    isSample: false,
+    acquired: false,
+    fields: [firstField.id],
+  })
 })

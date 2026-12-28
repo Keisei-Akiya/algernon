@@ -6,7 +6,8 @@ import { loadCatalog, type Catalog } from '#modules/concept/client.ts'
 import { filterExams, type Provider } from '#modules/exam/domain.ts'
 
 export type ExamListProps = {
-  onOpen: () => void
+  onAdd: () => void
+  onEdit: (examId: string) => void
   onBrowseFields: () => void
   onResume: () => void
   hasLastPosition: boolean
@@ -32,6 +33,7 @@ export const ExamList = (props: ExamListProps): JSX.Element => {
     const data = catalog()
     if (!data) return []
     const exams = data.exams.map((exam) => ({
+      id: exam.id,
       provider: data.providers.find(({ id }) => id === exam.providerId)?.name ?? '',
       name: exam.name,
       ...(exam.code ? { code: exam.code } : {}),
@@ -81,6 +83,9 @@ export const ExamList = (props: ExamListProps): JSX.Element => {
           前回の続きから
         </button>
       </Show>
+      <button class="primary-button exam-add" type="button" onClick={props.onAdd}>
+        資格を追加
+      </button>
       <button class="secondary-button field-browse" type="button" onClick={props.onBrowseFields}>
         分野から探す
       </button>
@@ -95,15 +100,20 @@ export const ExamList = (props: ExamListProps): JSX.Element => {
           <For each={visibleExams()}>
             {(exam) => (
               <article class={`exam-row ${exam.sample ? 'exam-row-sample' : ''}`}>
-                <div class="exam-row-main">
+                <button
+                  class="exam-row-main exam-row-open"
+                  type="button"
+                  aria-label={`${exam.name}を編集`}
+                  onClick={() => props.onEdit(exam.id ?? '')}
+                >
                   <span class="exam-provider">{exam.provider}</span>
                   <strong>{exam.code ? `${exam.code} ${exam.name}` : exam.name}</strong>
-                </div>
+                </button>
                 <Show
                   when={exam.acquired}
                   fallback={
                     <Show when={exam.sample} fallback={<span class="exam-state">準備中</span>}>
-                      <button class="sample-open" type="button" onClick={props.onOpen}>
+                      <button class="sample-open" type="button" onClick={props.onBrowseFields}>
                         <span>見本</span>
                         <span>分野を見る</span>
                       </button>

@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { registerGetCatalogRoute } from '#modules/concept/server.ts'
 import { registerGetQuestionRoute } from '#modules/practice/features/get-question/server/route.ts'
 import { registerSubmitAnswerRoute } from '#modules/practice/features/submit-answer/server/route.ts'
+import { registerExamWriteRoutes } from '#modules/exam/server.ts'
 import type { PracticeBindings } from '#modules/practice/contract.ts'
 
 const apiPath = (path: string): boolean => path === '/api' || path.startsWith('/api/')
@@ -22,5 +23,6 @@ app.notFound((context) =>
 registerGetCatalogRoute(app)
 registerGetQuestionRoute(app)
 registerSubmitAnswerRoute(app)
+registerExamWriteRoutes(app)
 
 export default { fetch: app.fetch }

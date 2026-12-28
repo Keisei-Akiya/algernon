@@ -1,5 +1,5 @@
 export type Provider = string
-export type Exam = { provider: Provider; name: string; code?: string; sample: boolean; acquired: boolean }
+export type Exam = { id?: string; provider: Provider; name: string; code?: string; sample: boolean; acquired: boolean }
 
 export const filterExams = (items: readonly Exam[], provider: Provider, query: string): Exam[] => {
   const normalizedQuery = query.trim().toLocaleLowerCase()

@@ -15,6 +15,7 @@ import { MapRoute } from '#apps/web/src/routes/map.tsx'
 import { QuizRoute } from '#apps/web/src/routes/quiz.tsx'
 import { ResultRoute } from '#apps/web/src/routes/result.tsx'
 import { SettingsRoute } from '#apps/web/src/routes/settings.tsx'
+import { ExamEditorRoute, NewExamRoute } from '#apps/web/src/routes/exam-editor.tsx'
 
 const RootView = () => {
   const location = useLocation()
@@ -137,8 +138,22 @@ const mapRoute = createRoute({ getParentRoute: () => rootRoute, path: '/map', co
 const quizRoute = createRoute({ getParentRoute: () => rootRoute, path: '/quiz', component: QuizRoute })
 const resultRoute = createRoute({ getParentRoute: () => rootRoute, path: '/result', component: ResultRoute })
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsRoute })
+const editExamRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/exams/$examId',
+  component: ExamEditorRoute,
+})
+const newExamRoute = createRoute({ getParentRoute: () => rootRoute, path: '/exams/new', component: NewExamRoute })
 const router = createRouter({
-  routeTree: rootRoute.addChildren([homeRoute, mapRoute, quizRoute, resultRoute, settingsRoute]),
+  routeTree: rootRoute.addChildren([
+    homeRoute,
+    mapRoute,
+    quizRoute,
+    resultRoute,
+    settingsRoute,
+    editExamRoute,
+    newExamRoute,
+  ]),
 })
 
 export const App = () => (

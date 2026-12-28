@@ -23,7 +23,7 @@ Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`
 
 ## Catalog data
 
-`GET /api/catalog` reads providers, fields, and exams from D1. Fields include their immediate `parent`; exams include their direct field IDs. `GET /api/catalog?field=<field-id>` returns exams assigned to that field or any descendant, resolved by `field_closure`. The catalog seed is a public baseline and initializes every `acquired` value to `0`. Catalog editing is not available yet.
+`GET /api/catalog` reads providers, fields, and exams from D1. Fields include their immediate `parent`; exams include their direct field IDs. `GET /api/catalog?field=<field-id>` returns exams assigned to that field or any descendant, resolved by `field_closure`. `POST /api/exams` creates an exam, and `PUT /api/exams/<id>` updates its provider, name, optional code, selected fields, and acquired status. Both writes require JSON and update D1 in a batch. Exams can be added or edited from the learning-target screen. The catalog seed is a public baseline and initializes every `acquired` value to `0`.
 
 ## Deliberately omitted
 
