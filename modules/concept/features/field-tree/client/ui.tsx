@@ -22,6 +22,7 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
           role="treeitem"
           class="field-item"
           aria-selected={selected() === field.id ? 'true' : 'false'}
+          aria-pressed={selected() === field.id ? 'true' : 'false'}
           aria-level={level}
           onClick={() => setSelected(field.id)}
         >
