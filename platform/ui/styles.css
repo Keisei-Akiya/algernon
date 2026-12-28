@@ -316,6 +316,27 @@ h2 {
   min-height: 44px;
   margin: 0 0 14px;
 }
+.root-field-selector {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 7px;
+  margin-top: 12px;
+}
+.root-field-selector button {
+  min-height: 44px;
+  padding: 5px 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.root-field-selector button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-on);
+}
 .field-tree-wrap {
   max-width: 100%;
   overflow: hidden;
