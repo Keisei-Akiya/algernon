@@ -23,11 +23,15 @@
 :機械学習 a owl:Class ; rdfs:subClassOf :情報技術 ; rdfs:label "機械学習"@ja .
 
 :AZ-900 a owl:NamedIndividual , :クラウド ; rdfs:label "Azure Fundamentals"@ja ; :provider :providerAzure ; :code "AZ-900" ; :sample true .
+:AI-103 a owl:NamedIndividual ; rdfs:label "Azure AI Apps and Agents Developer"@en ; :provider :providerAzure ; :code "AI-103" ; :sample false .
+:AI-200 a owl:NamedIndividual ; rdfs:label "Azure AI Cloud Developer"@en ; :provider :providerAzure ; :code "AI-200" ; :sample false .
 :AZ-104 a owl:NamedIndividual , :クラウド , :アクセス管理 ; rdfs:label "Azure Administrator"@ja ; :provider :providerAzure ; :code "AZ-104" ; :sample false .
 :AZ-305 a owl:NamedIndividual ; rdfs:label "Azure Solutions Architect Expert"@ja ; :provider :providerAzure ; :code "AZ-305" ; :sample false .
+:AZ-700 a owl:NamedIndividual ; rdfs:label "Azure Network Engineer"@en ; :provider :providerAzure ; :code "AZ-700" ; :sample false .
 :GH-900 a owl:NamedIndividual ; rdfs:label "GitHub Foundations"@ja ; :provider :providerGitHub ; :code "GH-900" ; :sample false .
 :GH-200 a owl:NamedIndividual ; rdfs:label "GitHub Actions"@ja ; :provider :providerGitHub ; :code "GH-200" ; :sample false .
 :GH-300 a owl:NamedIndividual ; rdfs:label "GitHub Copilot"@ja ; :provider :providerGitHub ; :code "GH-300" ; :sample false .
+:GH-600 a owl:NamedIndividual ; rdfs:label "GitHub Agentic AI Developer"@en ; :provider :providerGitHub ; :code "GH-600" ; :sample false .
 :AWSCloudPractitioner a owl:NamedIndividual ; rdfs:label "Cloud Practitioner"@ja ; :provider :providerAWS ; :sample false .
 :AWSSolutionsArchitectAssociate a owl:NamedIndividual ; rdfs:label "Solutions Architect Associate"@ja ; :provider :providerAWS ; :sample false .
 :基本情報 a owl:NamedIndividual ; rdfs:label "基本情報技術者"@ja ; :provider :providerIPA ; :sample false .

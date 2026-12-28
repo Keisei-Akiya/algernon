@@ -12,14 +12,18 @@ const makeExam = (extra: string) => `${base} :item a owl:NamedIndividual ; ${ext
 describe('learning field ontology', () => {
   it('converts exam metadata and field hierarchy from ontology.ttl', () => {
     const data = convertOntology(ontology)
-    expect(data.exams).toHaveLength(15)
+    expect(data.exams).toHaveLength(19)
     expect(data.exams.map(({ label }) => label)).toEqual([
       'Azure Fundamentals',
+      'Azure AI Apps and Agents Developer',
+      'Azure AI Cloud Developer',
       'Azure Administrator',
       'Azure Solutions Architect Expert',
+      'Azure Network Engineer',
       'GitHub Foundations',
       'GitHub Actions',
       'GitHub Copilot',
+      'GitHub Agentic AI Developer',
       'Cloud Practitioner',
       'Solutions Architect Associate',
       '基本情報技術者',
