@@ -163,6 +163,17 @@ test('list → concept map → real quiz → correct and incorrect results → n
   await expect(page.getByText('問題は架空の内容で、資格や分野では絞り込まれません。')).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect
+    .poll(() =>
+      page.locator('.field-item').evaluateAll((items) =>
+        items.every((item) => {
+          const range = document.createRange()
+          range.selectNodeContents(item)
+          return range.getClientRects().length === 1
+        }),
+      ),
+    )
+    .toBe(true)
   await expect.poll(() => page.locator('.field-item[aria-pressed="true"]').evaluate((item) => item.tabIndex)).toBe(0)
   await page.screenshot({ path: `${screenshotDirectory}/tree.png`, fullPage: true })
   await page.locator('html').evaluate((element) => element.setAttribute('data-theme', 'dark'))

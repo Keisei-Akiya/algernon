@@ -334,11 +334,12 @@ h2 {
   position: relative;
 }
 .field-tree {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
 }
 .field-tree li {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   flex-direction: column;
   align-items: center;
   position: relative;
@@ -383,11 +384,9 @@ h2 {
 }
 .field-item {
   min-height: 44px;
-  width: 76px;
-  max-width: 100%;
+  width: max-content;
   text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   border: 1.5px solid var(--border-soft);
   border-radius: var(--radius-sm);
   background: var(--surface);
