@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { Button } from '#platform/ui/button.tsx'
+import { CheckIcon, CloseIcon, ChevronRightIcon } from '#platform/ui/icons.tsx'
 
 export type ResultProps = {
   correct: boolean
@@ -14,15 +15,7 @@ export type ResultProps = {
 export const Result = (props: ResultProps): JSX.Element => (
   <main class="screen">
     <div class={`result-mark ${props.correct ? 'is-correct' : 'is-wrong'}`} aria-hidden="true">
-      {props.correct ? (
-        <svg viewBox="0 0 24 24">
-          <path d="m5 12 4 4L19 6" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24">
-          <path d="m18 6-12 12M6 6l12 12" />
-        </svg>
-      )}
+      {props.correct ? <CheckIcon /> : <CloseIcon />}
     </div>
     <h1 class="result-title">{props.correct ? '正解' : '不正解'}</h1>
     <section class="answer-summary">
@@ -44,7 +37,7 @@ export const Result = (props: ResultProps): JSX.Element => (
       分野を見る
     </button>
     <Button onClick={props.onNext}>
-      次の問題へ <span aria-hidden="true">→</span>
+      次の問題へ <ChevronRightIcon />
     </Button>
   </main>
 )

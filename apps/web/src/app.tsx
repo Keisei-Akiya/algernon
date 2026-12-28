@@ -8,29 +8,13 @@ import {
   useLocation,
 } from '@tanstack/solid-router'
 import { createEffect, createSignal, onCleanup } from 'solid-js'
+import { CloseIcon, MenuIcon, SettingsIcon } from '#platform/ui/icons.tsx'
 import { PracticeProvider } from '#apps/web/src/practice-context.tsx'
 import { HomeRoute } from '#apps/web/src/routes/home.tsx'
 import { MapRoute } from '#apps/web/src/routes/map.tsx'
 import { QuizRoute } from '#apps/web/src/routes/quiz.tsx'
 import { ResultRoute } from '#apps/web/src/routes/result.tsx'
 import { SettingsRoute } from '#apps/web/src/routes/settings.tsx'
-
-const MenuIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M4 6h16M4 12h16M4 18h16" />
-  </svg>
-)
-const CloseIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="m6 6 12 12M18 6 6 18" />
-  </svg>
-)
-const SettingsIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z" />
-    <path d="M19.4 13.6a7.7 7.7 0 0 0 0-3.2l1.4-1.1-1.5-2.6-1.7.6a7.6 7.6 0 0 0-2.8-1.6L14.5 4h-3l-.3 1.7a7.6 7.6 0 0 0-2.8 1.6l-1.7-.6-1.5 2.6 1.4 1.1a7.7 7.7 0 0 0 0 3.2l-1.4 1.1 1.5 2.6 1.7-.6a7.6 7.6 0 0 0 2.8 1.6l.3 1.7h3l.3-1.7a7.6 7.6 0 0 0 2.8-1.6l1.7.6 1.5-2.6-1.4-1.1Z" />
-  </svg>
-)
 
 const RootView = () => {
   const location = useLocation()
@@ -78,22 +62,17 @@ const RootView = () => {
 
   return (
     <div class="app-shell">
-      <header class="topbar">
-        <button
-          ref={(element) => (trigger = element)}
-          class="menu-trigger"
-          type="button"
-          aria-label="メニューを開く"
-          aria-expanded={open() ? 'true' : 'false'}
-          aria-controls="side-drawer"
-          onClick={() => setOpen(true)}
-        >
-          <MenuIcon />
-        </button>
-        <Link to="/" class="brand">
-          algernon
-        </Link>
-      </header>
+      <button
+        ref={(element) => (trigger = element)}
+        class="menu-trigger"
+        type="button"
+        aria-label="メニューを開く"
+        aria-expanded={open() ? 'true' : 'false'}
+        aria-controls="side-drawer"
+        onClick={() => setOpen(true)}
+      >
+        <MenuIcon />
+      </button>
       <div class={`drawer-backdrop${open() ? ' visible' : ''}`} aria-hidden="true" onClick={close} />
       <nav
         ref={(element) => (drawer = element)}

@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createSignal, For, Show } from 'solid-js'
 import { Input } from '#platform/ui/input.tsx'
+import { SearchIcon } from '#platform/ui/icons.tsx'
 import { exams, filterExams, providers, type Provider } from '#modules/exam/domain.ts'
 
 export type ExamListProps = {
@@ -25,14 +26,17 @@ export const ExamList = (props: ExamListProps): JSX.Element => {
         <label class="search-label" for="exam-search">
           資格名・コードで検索
         </label>
-        <Input
-          id="exam-search"
-          class="exam-search"
-          type="search"
-          value={query()}
-          onValueChange={(value) => setQuery(value)}
-          placeholder="例: AZ-900"
-        />
+        <div class="exam-search-wrap">
+          <SearchIcon />
+          <Input
+            id="exam-search"
+            class="exam-search"
+            type="search"
+            value={query()}
+            onValueChange={(value) => setQuery(value)}
+            placeholder="例: AZ-900"
+          />
+        </div>
         <div class="provider-filters" role="group" aria-label="提供元で絞り込む">
           <For each={filters}>
             {(item) => (

@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createSignal, For, Show } from 'solid-js'
 import { Button } from '#platform/ui/button.tsx'
+import { ChevronLeftIcon, ChevronRightIcon } from '#platform/ui/icons.tsx'
 import type { Question } from '#modules/practice/features/get-question/contract.ts'
 
 export type QuizProps = {
@@ -17,7 +18,7 @@ export const Quiz = (props: QuizProps): JSX.Element => {
   return (
     <main class="screen">
       <button class="text-button" onClick={props.onBack}>
-        ‹ マップ
+        <ChevronLeftIcon /> マップ
       </button>
       <Show when={!props.loading} fallback={<p class="status">問題を読み込んでいます…</p>}>
         <Show
@@ -61,7 +62,7 @@ export const Quiz = (props: QuizProps): JSX.Element => {
                 placeholder="考えたことを書いてみましょう"
               />
               <Button disabled={!choiceId() || !reason().trim()} onClick={() => props.onAnswer(choiceId(), reason())}>
-                回答する <span aria-hidden="true">→</span>
+                回答する <ChevronRightIcon />
               </Button>
             </>
           )}

@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { createSignal, For } from 'solid-js'
 import { Button } from '#platform/ui/button.tsx'
+import { ChevronLeftIcon } from '#platform/ui/icons.tsx'
 import { examsUnderField, fields } from '#modules/concept/domain.ts'
 
 export type FieldTreeProps = { onAll: () => void; onBack: () => void }
@@ -38,7 +39,7 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
   return (
     <main class="screen field-screen">
       <button class="text-button" type="button" onClick={props.onBack}>
-        ‹ 学習対象
+        <ChevronLeftIcon /> 学習対象
       </button>
       <h1>学習分野</h1>
       <p class="map-sample-note">AZ-900 の見本</p>
