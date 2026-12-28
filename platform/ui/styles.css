@@ -227,7 +227,8 @@ h2 {
   background: transparent;
   padding: 5px 4px;
   font-size: 13px;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .provider-filter[aria-pressed='true'] {
   border-color: var(--accent);

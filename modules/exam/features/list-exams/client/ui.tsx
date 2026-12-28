@@ -11,10 +11,10 @@ export type ExamListProps = {
   hasLastPosition: boolean
 }
 
-const filters: readonly (Provider | 'すべて')[] = ['すべて', ...providers]
+const filters: readonly Provider[] = ['すべて', ...providers]
 
 export const ExamList = (props: ExamListProps): JSX.Element => {
-  const [provider, setProvider] = createSignal<Provider | 'すべて'>('すべて')
+  const [provider, setProvider] = createSignal<Provider>('すべて')
   const [query, setQuery] = createSignal('')
   const visibleExams = () => filterExams(exams, provider(), query())
 

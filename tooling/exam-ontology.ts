@@ -32,6 +32,20 @@ export const convertOntology = (source: string): OntologyData => {
       .filter((quad) => quad.subject.value === `${namespace}${subject}` && quad.predicate.value === predicate)
       .map((quad) => quad.object)
   const labelOf = (subject: string) => objects(subject, 'http://www.w3.org/2000/01/rdf-schema#label')[0]?.value
+  const providerIds = quads
+    .filter(
+      (quad) =>
+        quad.predicate.value === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' &&
+        quad.object.value === `${namespace}ExamProvider`,
+    )
+    .map((quad) => local(quad.subject.value))
+  const providerDeclarations = providerIds.map((id) => {
+    const label = labelOf(id)
+    if (!label) throw new Error(`ontology.ttl: provider ${id} is missing rdfs:label`)
+    return { id, label }
+  })
+  const providers = providerDeclarations.map(({ label }) => label)
+  const providerLabels = new Map(providerDeclarations.map(({ id, label }) => [`${namespace}${id}`, label]))
   const classes = quads
     .filter(
       (quad) =>
@@ -63,18 +77,19 @@ export const convertOntology = (source: string): OntologyData => {
     .filter(
       (quad) =>
         quad.predicate.value === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' &&
-        quad.object.value === 'http://www.w3.org/2002/07/owl#NamedIndividual',
+        quad.object.value === 'http://www.w3.org/2002/07/owl#NamedIndividual' &&
+        !providerIds.includes(local(quad.subject.value)),
     )
     .map((quad): OntologyExam => {
       const id = local(quad.subject.value)
       const label = labelOf(id)
-      const provider = objects(id, `${namespace}provider`)[0]?.value
+      const providerRef = objects(id, `${namespace}provider`)[0]?.value
+      const provider = providerRef ? providerLabels.get(providerRef) : undefined
       const code = objects(id, `${namespace}code`)[0]?.value
       const sampleValue = objects(id, `${namespace}sample`)[0]?.value
       if (!label) throw new Error(`ontology.ttl: exam ${id} is missing rdfs:label`)
-      if (!provider) throw new Error(`ontology.ttl: exam ${id} is missing provider`)
-      if (!['Azure', 'GitHub', 'AWS', 'IPA', 'JDLA'].includes(provider))
-        throw new Error(`ontology.ttl: exam ${id} has unknown provider ${provider}`)
+      if (!providerRef) throw new Error(`ontology.ttl: exam ${id} is missing provider`)
+      if (!provider) throw new Error(`ontology.ttl: exam ${id} has unknown provider ${local(providerRef)}`)
       if (sampleValue !== 'true' && sampleValue !== 'false')
         throw new Error(`ontology.ttl: exam ${id} has invalid sample flag`)
       const types = quads
@@ -96,5 +111,5 @@ export const convertOntology = (source: string): OntologyData => {
         fields: types.filter((type) => fieldIds.has(type)),
       }
     })
-  return { exams, fields, providers: [...new Set(exams.map((exam) => exam.provider))] }
+  return { exams, fields, providers }
 }

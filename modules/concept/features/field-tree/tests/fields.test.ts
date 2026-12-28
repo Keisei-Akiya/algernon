@@ -6,7 +6,7 @@ import { convertOntology } from '@tooling/exam-ontology.ts'
 
 const ontology = readFileSync(new URL('../../../../../ontology.ttl', import.meta.url), 'utf8')
 const base =
-  '@prefix : <https://algernon.example/ontology#> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . :sample a owl:DatatypeProperty . '
+  '@prefix : <https://algernon.example/ontology#> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . :provider a owl:AnnotationProperty . :sample a owl:DatatypeProperty . :ExamProvider a rdfs:Class . :providerAzure a owl:NamedIndividual , :ExamProvider ; rdfs:label "Azure"@en . '
 const makeExam = (extra: string) => `${base} :item a owl:NamedIndividual ; ${extra} .`
 
 describe('learning field ontology', () => {
@@ -35,26 +35,35 @@ describe('learning field ontology', () => {
     expect(data.exams.find(({ id }) => id === '支援士')?.fields).toEqual(['セキュリティ'])
     expect(data.exams.find(({ id }) => id === 'G検定')?.fields).toEqual(['機械学習'])
     expect(fields).toEqual(data.fields)
-    expect(exams).toEqual(data.exams.map(({ id, fields: examFields }) => ({ id, label: id, fields: examFields })))
+    expect(exams).toEqual(
+      data.exams.map(({ id, label, code, fields: examFields }) => ({ id, label: code ?? label, fields: examFields })),
+    )
+    expect(exams.find(({ id }) => id === 'AZ-104')?.label).toBe('AZ-104')
+    expect(exams.find(({ id }) => id === '支援士')?.label).toBe('情報処理安全確保支援士')
   })
 
-  it('derives providers in first-seen exam order', () => {
+  it('keeps providers in ontology declaration order', () => {
     expect(convertOntology(ontology).providers).toEqual(['Azure', 'GitHub', 'AWS', 'IPA', 'JDLA'])
   })
 
+  it('accepts a provider declared in the ontology without converter changes', () => {
+    const expanded = `${base} :providerNew a owl:NamedIndividual , :ExamProvider ; rdfs:label "New"@en . :item a owl:NamedIndividual ; rdfs:label "Item" ; :provider :providerNew ; :sample false .`
+    expect(convertOntology(expanded).providers).toEqual(['Azure', 'New'])
+  })
+
   it('rejects missing labels and providers, unknown providers and fields, and subclass cycles', () => {
-    expect(() => convertOntology(makeExam(':provider "Azure" ; :sample false'))).toThrow(
+    expect(() => convertOntology(makeExam(':provider :providerAzure ; :sample false'))).toThrow(
       'exam item is missing rdfs:label',
     )
     expect(() => convertOntology(makeExam('rdfs:label "Item" ; :sample false'))).toThrow(
       'exam item is missing provider',
     )
-    expect(() => convertOntology(makeExam('rdfs:label "Item" ; :provider "Other" ; :sample false'))).toThrow(
-      'unknown provider Other',
+    expect(() => convertOntology(makeExam('rdfs:label "Item" ; :provider :other ; :sample false'))).toThrow(
+      'unknown provider other',
     )
     expect(() =>
       convertOntology(
-        `${base} :item a owl:NamedIndividual , :missing ; rdfs:label "Item" ; :provider "Azure" ; :sample false .`,
+        `${base} :item a owl:NamedIndividual , :missing ; rdfs:label "Item" ; :provider :providerAzure ; :sample false .`,
       ),
     ).toThrow('unknown field missing')
     expect(() =>

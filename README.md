@@ -23,17 +23,22 @@ Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`
 
 ## Add an exam
 
-Edit `ontology.ttl` and add one `owl:NamedIndividual` in the existing list order. Set `rdfs:label`, `:provider`, and `:sample`. Add `:code` only when the exam has a code. Add field types only when the ontology already defines a known field relationship.
+Edit `ontology.ttl` and add one `owl:NamedIndividual` in the existing exam-list order. Set `rdfs:label`, a declared provider reference, and `:sample`. Add `:code` only when the exam has a code. Add field types only when the ontology already defines a known field relationship.
+
+Declare a new provider as an `:ExamProvider` individual. Its position in the provider declarations sets the filter-button order. Then reference that individual from each exam.
 
 ```turtle
+:providerAzure a owl:NamedIndividual , :ExamProvider ;
+    rdfs:label "Azure"@en .
+
 :AZ-900 a owl:NamedIndividual , :クラウド ;
     rdfs:label "Azure Fundamentals"@ja ;
-    :provider "Azure" ;
+    :provider :providerAzure ;
     :code "AZ-900" ;
     :sample true .
 ```
 
-Run `turtle-lsp check ontology.ttl`, then open a PR. The build derives the exam list, provider filters, and field tree from this file. Deploy the merged change to publish it. The build fails when an exam lacks a label or provider, uses an unknown provider or field, or the field hierarchy contains a cycle.
+Run `turtle-lsp check ontology.ttl`, then open a PR. The build derives the exam list, provider filters, and field tree from this file. Deploy the merged change to publish it. The build fails when an exam lacks a label or provider, references an undeclared provider or field, or the field hierarchy contains a cycle.
 
 ## Deliberately omitted
 

@@ -4,9 +4,9 @@ export type Field = { id: string; label: string; parent?: string }
 export type Exam = { id: string; label: string; fields: readonly string[] }
 
 export const fields: readonly Field[] = data.fields
-export const exams: readonly Exam[] = data.exams.map(({ id, fields: examFields }) => ({
+export const exams: readonly Exam[] = data.exams.map(({ id, label, code, fields: examFields }) => ({
   id,
-  label: id,
+  label: code ?? label,
   fields: examFields,
 }))
 
