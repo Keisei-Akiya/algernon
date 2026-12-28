@@ -31,7 +31,7 @@ Declare a new provider as an `:ExamProvider` individual. Its position in the pro
 :providerAzure a owl:NamedIndividual , :ExamProvider ;
     rdfs:label "Azure"@en .
 
-:AZ-900 a owl:NamedIndividual , :クラウド ;
+:AZ-900 a owl:NamedIndividual , :基礎 ;
     rdfs:label "Azure Fundamentals"@ja ;
     :provider :providerAzure ;
     :code "AZ-900" ;

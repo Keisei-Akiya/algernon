@@ -155,14 +155,27 @@ test('list → concept map → real quiz → correct and incorrect results → n
 
   await page.getByRole('button', { name: '分野から探す' }).click()
   await expect(page.getByRole('heading', { name: '学習分野', level: 1 })).toBeVisible()
-  await expect(page.getByRole('treeitem', { name: 'クラウド' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('treeitem', { name: 'クラウド' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('heading', { name: 'クラウドの資格' })).toBeVisible()
+  await expect(page.getByRole('treeitem', { name: '基礎' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('treeitem', { name: '基礎' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: '基礎の資格' })).toBeVisible()
   await expect(page.getByText('AZ-900', { exact: true })).toBeVisible()
-  await expect(page.getByText('AZ-104', { exact: true })).toBeVisible()
+  await expect(page.getByText('Cloud Practitioner', { exact: true })).toBeVisible()
+  await expect(page.getByText('基本情報技術者', { exact: true })).toBeVisible()
+  await expect(page.getByText('AZ-104', { exact: true })).toHaveCount(0)
   await expect(page.getByText('問題は架空の内容で、資格や分野では絞り込まれません。')).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  const fieldPositions = await page
+    .locator('.field-tree > li > ul > li')
+    .evaluateAll((items) =>
+      items.map((item) => ({ x: item.getBoundingClientRect().x, y: item.getBoundingClientRect().y })),
+    )
+  expect(fieldPositions).toHaveLength(6)
+  expect(fieldPositions[0]?.y).toBe(fieldPositions[1]?.y)
+  expect(fieldPositions[1]?.y).toBe(fieldPositions[2]?.y)
+  expect(fieldPositions[3]?.y).toBe(fieldPositions[4]?.y)
+  expect(fieldPositions[4]?.y).toBe(fieldPositions[5]?.y)
+  expect(new Set(fieldPositions.map(({ x }) => x)).size).toBe(3)
   await expect
     .poll(() =>
       page.locator('.field-item').evaluateAll((items) =>

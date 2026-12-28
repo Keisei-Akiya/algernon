@@ -9,7 +9,7 @@ export type FieldTreeProps = { onAll: () => void; onBack: () => void }
 const childrenOf = (parent: string): typeof fields => fields.filter((field) => field.parent === parent)
 
 export const FieldTree = (props: FieldTreeProps): JSX.Element => {
-  const [selected, setSelected] = createSignal('クラウド')
+  const [selected, setSelected] = createSignal('基礎')
   const selectedField = () => fields.find((field) => field.id === selected()) ?? fields[0]!
   const visibleExams = () => examsUnderField(selected())
   const renderField = (fieldId: string, level: number): JSX.Element => {
