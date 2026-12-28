@@ -1,1 +1,1 @@
-export { ConceptMap } from '#modules/concept/features/concept-map/client/ui.tsx'
+export { FieldTree } from '#modules/concept/features/field-tree/client/ui.tsx'

@@ -1,6 +1,6 @@
 # Algernon
 
-Algernon is a smartphone-first certification study app. Its Solid 2 client serves a learning-target list, a concept map, a question flow backed by Cloudflare D1, and answer results. The API runs on Cloudflare Workers with Hono and Drizzle.
+Algernon is a smartphone-first certification study app. Its Solid 2 client serves a learning-target list, an ontology-backed learning-field tree, a question flow backed by Cloudflare D1, and answer results. The API runs on Cloudflare Workers with Hono and Drizzle.
 
 ## Layout
 
@@ -19,7 +19,7 @@ The fictional practice data is in `modules/practice/database/fictional-seed.sql`
 
 ## Local checks
 
-Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`. `pnpm check` includes unit/property tests and checks test, E2E, and Lean proof placement. Run `pnpm run e2e` to execute feature-local Playwright tests, and `pnpm run verify:formal` to build every module Lean project. Both commands fail when there are no targets. Lefthook runs focused checks before commits and the complete check before pushes. Run `pnpm run format` to apply formatting.
+Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`. `pnpm check` includes unit/property tests and checks test, E2E, and Lean proof placement. Run `pnpm run e2e` to execute feature-local Playwright tests, and `pnpm run verify:formal` to build every module Lean project. Both commands fail when there are no targets. The learning-target and field screens share a left drawer; open Settings from its bottom-right gear to choose Solarized Light or Dark. An unchosen theme follows the operating system, and a selected theme is saved across reloads. Lefthook runs focused checks before commits and the complete check before pushes. Run `pnpm run format` to apply formatting.
 
 ## Deliberately omitted
 

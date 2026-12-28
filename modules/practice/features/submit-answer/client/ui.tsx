@@ -41,7 +41,7 @@ export const Result = (props: ResultProps): JSX.Element => (
       <p>{props.explanation}</p>
     </section>
     <button class="secondary-button" onClick={props.onMap}>
-      マップで概念を見る
+      分野を見る
     </button>
     <Button onClick={props.onNext}>
       次の問題へ <span aria-hidden="true">→</span>

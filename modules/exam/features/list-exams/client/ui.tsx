@@ -5,6 +5,7 @@ import { exams, filterExams, providers, type Provider } from '#modules/exam/doma
 
 export type ExamListProps = {
   onOpen: () => void
+  onBrowseFields: () => void
   onResume: () => void
   hasLastPosition: boolean
 }
@@ -54,6 +55,9 @@ export const ExamList = (props: ExamListProps): JSX.Element => {
           前回の続きから
         </button>
       </Show>
+      <button class="secondary-button field-browse" type="button" onClick={props.onBrowseFields}>
+        分野から探す
+      </button>
       <section class="exam-list" aria-label="資格一覧">
         <For each={visibleExams()}>
           {(exam) => (
