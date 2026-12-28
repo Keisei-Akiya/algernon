@@ -172,10 +172,38 @@ test('list → concept map → real quiz → correct and incorrect results → n
     )
   expect(fieldPositions).toHaveLength(6)
   expect(fieldPositions[0]?.y).toBe(fieldPositions[1]?.y)
-  expect(fieldPositions[1]?.y).toBe(fieldPositions[2]?.y)
-  expect(fieldPositions[3]?.y).toBe(fieldPositions[4]?.y)
+  expect(fieldPositions[2]?.y).toBe(fieldPositions[3]?.y)
   expect(fieldPositions[4]?.y).toBe(fieldPositions[5]?.y)
-  expect(new Set(fieldPositions.map(({ x }) => x)).size).toBe(3)
+  expect(new Set(fieldPositions.map(({ x }) => x)).size).toBe(2)
+  const branchGeometry = await page.locator('.field-tree > li > ul > li').evaluateAll((items) =>
+    items.map((item) => {
+      const list = item.parentElement!
+      const listRect = list.getBoundingClientRect()
+      const itemRect = item.getBoundingClientRect()
+      const boxRect = item.querySelector(':scope > .field-item')!.getBoundingClientRect()
+      const branch = getComputedStyle(item, '::before')
+      const branchTop = itemRect.y + Number.parseFloat(branch.top)
+      const branchWidth = Number.parseFloat(branch.width)
+      const branchStart = item.matches(':nth-child(odd)')
+        ? itemRect.right - Number.parseFloat(branch.right) - branchWidth
+        : itemRect.left + Number.parseFloat(branch.left)
+      const branchEnd = branchStart + branchWidth
+      const trunkX = listRect.x + listRect.width / 2
+      const touchesTrunk = item.matches(':nth-child(odd)')
+        ? Math.abs(branchEnd - trunkX) <= 1
+        : Math.abs(branchStart - trunkX) <= 1
+      const touchesBox = item.matches(':nth-child(odd)')
+        ? Math.abs(branchStart - boxRect.right) <= 1
+        : Math.abs(branchEnd - boxRect.left) <= 1
+      const centeredOnBox = Math.abs(branchTop - (boxRect.y + boxRect.height / 2)) <= 1
+      return { touchesTrunk, touchesBox, centeredOnBox }
+    }),
+  )
+  expect(branchGeometry).toHaveLength(6)
+  expect(
+    branchGeometry.every(({ touchesTrunk, touchesBox, centeredOnBox }) => touchesTrunk && touchesBox && centeredOnBox),
+    JSON.stringify(branchGeometry),
+  ).toBe(true)
   await expect
     .poll(() =>
       page.locator('.field-item').evaluateAll((items) =>

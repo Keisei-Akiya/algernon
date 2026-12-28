@@ -341,48 +341,48 @@ h2 {
 }
 .field-tree > li > ul {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   position: relative;
   width: 100%;
   margin-top: 16px;
+  row-gap: 8px;
 }
 .field-tree > li > ul::before {
   content: '';
   position: absolute;
   top: -16px;
+  bottom: 22px;
   left: 50%;
-  height: 16px;
   border-left: 1.5px solid var(--border-soft);
 }
 .field-tree > li > ul > li {
   display: flex;
   flex-direction: column;
-  align-items: center;
   position: relative;
   min-width: 0;
-  padding: 16px 3px 0;
+  padding-top: 16px;
+}
+.field-tree > li > ul > li:nth-child(odd) {
+  align-items: flex-end;
+  padding-right: 6px;
+}
+.field-tree > li > ul > li:nth-child(even) {
+  align-items: flex-start;
+  padding-left: 6px;
 }
 .field-tree > li > ul > li::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 38px;
   border-top: 1.5px solid var(--border-soft);
 }
-.field-tree > li > ul > li::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  height: 16px;
-  border-left: 1.5px solid var(--border-soft);
+.field-tree > li > ul > li:nth-child(odd)::before {
+  right: 0;
+  width: 6px;
 }
-.field-tree > li > ul > li:nth-child(3n + 1)::before {
-  left: 50%;
-}
-.field-tree > li > ul > li:nth-child(3n)::before {
-  right: 50%;
+.field-tree > li > ul > li:nth-child(even)::before {
+  left: 0;
+  width: 6px;
 }
 .field-tree ul ul {
   display: flex;
@@ -417,9 +417,11 @@ h2 {
 .field-item {
   min-height: 44px;
   width: 100%;
-  text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border: 1.5px solid var(--border-soft);
   border-radius: var(--radius-sm);
   background: var(--surface);
