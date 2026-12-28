@@ -4,6 +4,7 @@
       "#modules/*": ["./modules/*"],
       "#apps/*": ["./apps/*"],
       "#platform/*": ["./platform/*"],
+      "#tooling/*": ["./tooling/*"],
       "@tooling/*": ["./tooling/*"]
     },
     "target": "ES2023",

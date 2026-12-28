@@ -1,28 +1,67 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { exams, examsUnderField, fields } from '#modules/concept/domain.ts'
+import { convertOntology } from '@tooling/exam-ontology.ts'
 
-const ontology = readFileSync(resolve(process.cwd(), 'ontology.ttl'), 'utf8')
-const classRows = [
-  ...ontology.matchAll(/:([^\s]+) a owl:Class ;\s+(?:rdfs:subClassOf :([^\s;]+) ;\s+)?rdfs:label "([^"]+)"@ja \./g),
-]
-const individualRows = [
-  ...ontology.matchAll(/:([^\s]+) a owl:NamedIndividual , ([^;]+);\s+rdfs:label "([^"]+)"@ja \./g),
-]
-
-const ontologyFields = classRows.map(([, id, parent, label]) => ({ id, label, parent: parent ?? undefined }))
-const ontologyExams = individualRows.map(([, id, types, label]) => ({
-  id,
-  label,
-  fields: types?.split(',').map((type) => type.trim().slice(1)) ?? [],
-}))
+const ontology = readFileSync(new URL('../../../../../ontology.ttl', import.meta.url), 'utf8')
+const base =
+  '@prefix : <https://algernon.example/ontology#> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . :sample a owl:DatatypeProperty . '
+const makeExam = (extra: string) => `${base} :item a owl:NamedIndividual ; ${extra} .`
 
 describe('learning field ontology', () => {
-  it('matches the classes, subclass hierarchy, and exam types in ontology.ttl', () => {
-    expect(fields).toEqual(ontologyFields)
-    expect(exams).toEqual(ontologyExams)
+  it('converts exam metadata and field hierarchy from ontology.ttl', () => {
+    const data = convertOntology(ontology)
+    expect(data.exams).toHaveLength(15)
+    expect(data.exams.map(({ label }) => label)).toEqual([
+      'Azure Fundamentals',
+      'Azure Administrator',
+      'Azure Solutions Architect Expert',
+      'GitHub Foundations',
+      'GitHub Actions',
+      'GitHub Copilot',
+      'Cloud Practitioner',
+      'Solutions Architect Associate',
+      '基本情報技術者',
+      '情報処理安全確保支援士',
+      '高度情報技術（システム）',
+      '高度情報技術（データ・AI）',
+      '高度情報技術（マネジメント）',
+      'G検定',
+      'E資格',
+    ])
+    expect(data.exams.find(({ id }) => id === 'AZ-900')?.fields).toEqual(['クラウド'])
+    expect(data.exams.find(({ id }) => id === 'AZ-104')?.fields).toEqual(['クラウド', 'アクセス管理'])
+    expect(data.exams.find(({ id }) => id === '支援士')?.fields).toEqual(['セキュリティ'])
+    expect(data.exams.find(({ id }) => id === 'G検定')?.fields).toEqual(['機械学習'])
+    expect(fields).toEqual(data.fields)
+    expect(exams).toEqual(data.exams.map(({ id, fields: examFields }) => ({ id, label: id, fields: examFields })))
+  })
+
+  it('derives providers in first-seen exam order', () => {
+    expect(convertOntology(ontology).providers).toEqual(['Azure', 'GitHub', 'AWS', 'IPA', 'JDLA'])
+  })
+
+  it('rejects missing labels and providers, unknown providers and fields, and subclass cycles', () => {
+    expect(() => convertOntology(makeExam(':provider "Azure" ; :sample false'))).toThrow(
+      'exam item is missing rdfs:label',
+    )
+    expect(() => convertOntology(makeExam('rdfs:label "Item" ; :sample false'))).toThrow(
+      'exam item is missing provider',
+    )
+    expect(() => convertOntology(makeExam('rdfs:label "Item" ; :provider "Other" ; :sample false'))).toThrow(
+      'unknown provider Other',
+    )
+    expect(() =>
+      convertOntology(
+        `${base} :item a owl:NamedIndividual , :missing ; rdfs:label "Item" ; :provider "Azure" ; :sample false .`,
+      ),
+    ).toThrow('unknown field missing')
+    expect(() =>
+      convertOntology(
+        `${base} :a a owl:Class ; rdfs:subClassOf :b ; rdfs:label "A" . :b a owl:Class ; rdfs:subClassOf :a ; rdfs:label "B" .`,
+      ),
+    ).toThrow('subclass cycle')
   })
 
   it('returns exams under a field and its descendants once each', () => {

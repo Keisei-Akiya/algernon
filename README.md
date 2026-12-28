@@ -21,6 +21,20 @@ The fictional practice data is in `modules/practice/database/fictional-seed.sql`
 
 Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`. `pnpm check` includes unit/property tests and checks test, E2E, and Lean proof placement. Run `pnpm run e2e` to execute feature-local Playwright tests, and `pnpm run verify:formal` to build every module Lean project. Both commands fail when there are no targets. The learning-target and field screens share a left drawer; open Settings from its bottom-right gear to choose Solarized Light or Dark. An unchosen theme follows the operating system, and a selected theme is saved across reloads. Lefthook runs focused checks before commits and the complete check before pushes. Run `pnpm run format` to apply formatting.
 
+## Add an exam
+
+Edit `ontology.ttl` and add one `owl:NamedIndividual` in the existing list order. Set `rdfs:label`, `:provider`, and `:sample`. Add `:code` only when the exam has a code. Add field types only when the ontology already defines a known field relationship.
+
+```turtle
+:AZ-900 a owl:NamedIndividual , :クラウド ;
+    rdfs:label "Azure Fundamentals"@ja ;
+    :provider "Azure" ;
+    :code "AZ-900" ;
+    :sample true .
+```
+
+Run `turtle-lsp check ontology.ttl`, then open a PR. The build derives the exam list, provider filters, and field tree from this file. Deploy the merged change to publish it. The build fails when an exam lacks a label or provider, uses an unknown provider or field, or the field hierarchy contains a cycle.
+
 ## Deliberately omitted
 
 The source repository `yoru` has runtime and deployment-specific setup that is not meaningful for this scaffold. This repository omits generated Cloudflare bindings, oracle-gap checks, architecture-review automation, and app runtime dependencies. No application secrets or data were copied.

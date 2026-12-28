@@ -5,33 +5,28 @@
 <https://algernon.example/ontology> a owl:Ontology ;
     rdfs:label "algernon 学習分野"@ja .
 
-:情報技術 a owl:Class ;
-    rdfs:label "情報技術"@ja .
+:provider a owl:AnnotationProperty .
+:code a owl:AnnotationProperty .
+:sample a owl:DatatypeProperty .
 
-:クラウド a owl:Class ;
-    rdfs:subClassOf :情報技術 ;
-    rdfs:label "クラウド"@ja .
+:情報技術 a owl:Class ; rdfs:label "情報技術"@ja .
+:クラウド a owl:Class ; rdfs:subClassOf :情報技術 ; rdfs:label "クラウド"@ja .
+:セキュリティ a owl:Class ; rdfs:subClassOf :情報技術 ; rdfs:label "セキュリティ"@ja .
+:アクセス管理 a owl:Class ; rdfs:subClassOf :セキュリティ ; rdfs:label "アクセス管理"@ja .
+:機械学習 a owl:Class ; rdfs:subClassOf :情報技術 ; rdfs:label "機械学習"@ja .
 
-:セキュリティ a owl:Class ;
-    rdfs:subClassOf :情報技術 ;
-    rdfs:label "セキュリティ"@ja .
-
-:アクセス管理 a owl:Class ;
-    rdfs:subClassOf :セキュリティ ;
-    rdfs:label "アクセス管理"@ja .
-
-:機械学習 a owl:Class ;
-    rdfs:subClassOf :情報技術 ;
-    rdfs:label "機械学習"@ja .
-
-:AZ-900 a owl:NamedIndividual , :クラウド ;
-    rdfs:label "AZ-900"@ja .
-
-:AZ-104 a owl:NamedIndividual , :クラウド , :アクセス管理 ;
-    rdfs:label "AZ-104"@ja .
-
-:支援士 a owl:NamedIndividual , :セキュリティ ;
-    rdfs:label "情報処理安全確保支援士"@ja .
-
-:G検定 a owl:NamedIndividual , :機械学習 ;
-    rdfs:label "G検定"@ja .
+:AZ-900 a owl:NamedIndividual , :クラウド ; rdfs:label "Azure Fundamentals"@ja ; :provider "Azure" ; :code "AZ-900" ; :sample true .
+:AZ-104 a owl:NamedIndividual , :クラウド , :アクセス管理 ; rdfs:label "Azure Administrator"@ja ; :provider "Azure" ; :code "AZ-104" ; :sample false .
+:AZ-305 a owl:NamedIndividual ; rdfs:label "Azure Solutions Architect Expert"@ja ; :provider "Azure" ; :code "AZ-305" ; :sample false .
+:GH-900 a owl:NamedIndividual ; rdfs:label "GitHub Foundations"@ja ; :provider "GitHub" ; :code "GH-900" ; :sample false .
+:GH-200 a owl:NamedIndividual ; rdfs:label "GitHub Actions"@ja ; :provider "GitHub" ; :code "GH-200" ; :sample false .
+:GH-300 a owl:NamedIndividual ; rdfs:label "GitHub Copilot"@ja ; :provider "GitHub" ; :code "GH-300" ; :sample false .
+:AWSCloudPractitioner a owl:NamedIndividual ; rdfs:label "Cloud Practitioner"@ja ; :provider "AWS" ; :sample false .
+:AWSSolutionsArchitectAssociate a owl:NamedIndividual ; rdfs:label "Solutions Architect Associate"@ja ; :provider "AWS" ; :sample false .
+:基本情報 a owl:NamedIndividual ; rdfs:label "基本情報技術者"@ja ; :provider "IPA" ; :sample false .
+:支援士 a owl:NamedIndividual , :セキュリティ ; rdfs:label "情報処理安全確保支援士"@ja ; :provider "IPA" ; :sample false .
+:高度情報システム a owl:NamedIndividual ; rdfs:label "高度情報技術（システム）"@ja ; :provider "IPA" ; :sample false .
+:高度情報データAI a owl:NamedIndividual ; rdfs:label "高度情報技術（データ・AI）"@ja ; :provider "IPA" ; :sample false .
+:高度情報マネジメント a owl:NamedIndividual ; rdfs:label "高度情報技術（マネジメント）"@ja ; :provider "IPA" ; :sample false .
+:G検定 a owl:NamedIndividual , :機械学習 ; rdfs:label "G検定"@ja ; :provider "JDLA" ; :sample false .
+:E資格 a owl:NamedIndividual ; rdfs:label "E資格"@ja ; :provider "JDLA" ; :sample false .
