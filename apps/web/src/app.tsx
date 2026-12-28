@@ -9,6 +9,7 @@ import {
 } from '@tanstack/solid-router'
 import { Show } from 'solid-js'
 import { PracticeProvider } from '#apps/web/src/practice-context.tsx'
+import { ThemePicker } from '#platform/ui/theme-picker.tsx'
 import { HomeRoute } from '#apps/web/src/routes/home.tsx'
 import { MapRoute } from '#apps/web/src/routes/map.tsx'
 import { QuizRoute } from '#apps/web/src/routes/quiz.tsx'
@@ -22,9 +23,12 @@ const RootView = () => {
         <Link to="/" class="brand">
           algernon
         </Link>
-        <Show when={location().pathname !== '/'}>
-          <span class="topbar-mark">AZ-900 見本</span>
-        </Show>
+        <div class="topbar-actions">
+          <Show when={location().pathname !== '/'}>
+            <span class="topbar-mark">AZ-900 見本</span>
+          </Show>
+          <ThemePicker />
+        </div>
       </header>
       <Outlet />
     </div>

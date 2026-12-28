@@ -52,7 +52,7 @@
   --glass-shadow: 0 10px 30px rgba(0, 43, 54, 0.08);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+  :root:not([data-theme]) {
     color-scheme: dark;
     --bg: var(--solar-base03);
     --surface: var(--solar-base02);
@@ -68,6 +68,22 @@
     --glass-border: rgba(147, 161, 161, 0.3);
     --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.2);
   }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--solar-base03);
+  --surface: var(--solar-base02);
+  --surface-warm: var(--solar-base01);
+  --fg: var(--solar-base3);
+  --fg-2: var(--solar-base2);
+  --muted: var(--solar-base1);
+  --meta: var(--solar-base1);
+  --border-soft: var(--solar-base01);
+  --accent-on: var(--solar-base03);
+  --accent-hover: var(--solar-cyan);
+  --glass-surface: rgba(7, 54, 66, 0.38);
+  --glass-border: rgba(147, 161, 161, 0.3);
+  --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.2);
 }
 * {
   box-sizing: border-box;
@@ -114,8 +130,28 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   border-bottom: 1px solid var(--border-soft);
   margin-bottom: 24px;
+}
+.topbar-actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.theme-picker {
+  min-height: 38px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.theme-picker[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .brand {
   font: 22px/1 var(--font-display);
@@ -156,10 +192,10 @@ h2 {
   padding: 8px 11px;
 }
 .provider-filters {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 7px;
   margin-top: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .provider-filter {
   min-height: 38px;
@@ -167,7 +203,9 @@ h2 {
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
   background: transparent;
+  padding: 5px 4px;
   font-size: 13px;
+  white-space: nowrap;
 }
 .provider-filter[aria-pressed='true'] {
   border-color: var(--accent);
@@ -317,6 +355,16 @@ h2 {
 .concept-detail h2,
 .explanation h2 {
   font-size: 20px;
+}
+.concept-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 7px 0 12px;
 }
 .explanation p {
   color: var(--muted);

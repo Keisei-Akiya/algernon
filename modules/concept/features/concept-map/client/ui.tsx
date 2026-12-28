@@ -3,11 +3,46 @@ import { createSignal } from 'solid-js'
 import { Button } from '#platform/ui/button.tsx'
 
 const nodes = [
-  { id: 'cloud', x: 184, y: 50, title: 'クラウド', sub: 'AZ-900 見本' },
-  { id: 'services', x: 92, y: 150, title: 'Azure サービス', sub: '提供形態' },
-  { id: 'responsibility', x: 276, y: 150, title: '責任共有', sub: '役割分担' },
-  { id: 'iaas', x: 92, y: 250, title: 'IaaS', sub: '基盤を利用' },
-  { id: 'paas', x: 276, y: 250, title: 'PaaS', sub: '基盤を管理' },
+  {
+    id: 'cloud',
+    x: 184,
+    y: 50,
+    title: 'クラウド',
+    sub: 'AZ-900 見本',
+    summary: 'インターネット経由で利用する、共有可能なコンピューティング資源。',
+  },
+  {
+    id: 'services',
+    x: 92,
+    y: 150,
+    title: 'Azure サービス',
+    sub: '提供形態',
+    summary: 'Microsoft Azure が提供する、用途に応じて組み合わせるクラウド機能。',
+  },
+  {
+    id: 'responsibility',
+    x: 276,
+    y: 150,
+    title: '責任共有',
+    sub: '役割分担',
+    summary: 'クラウド事業者と利用者が、サービスに応じて管理責任を分担する考え方。',
+  },
+  {
+    id: 'iaas',
+    x: 92,
+    y: 250,
+    title: 'IaaS',
+    sub: '基盤を利用',
+    summary: '仮想マシンなどの基盤を借り、OS やアプリケーションを利用者が管理する形態。',
+  },
+  {
+    id: 'paas',
+    x: 276,
+    y: 250,
+    title: 'PaaS',
+    sub: '基盤を管理',
+    summary: 'アプリ実行基盤を利用し、利用者は主にアプリケーションを管理する形態。',
+  },
 ]
 
 export type ConceptMapProps = { onQuiz: () => void; onAll: () => void; onBack: () => void }
@@ -77,12 +112,13 @@ export const ConceptMap = (props: ConceptMapProps): JSX.Element => {
       </div>
       <section class="concept-detail" aria-live="polite">
         <h2>{active().title}</h2>
-        <Button onClick={props.onQuiz}>問題を見る</Button>
+        <p class="concept-summary">{active().summary}</p>
+        <Button onClick={props.onQuiz}>この概念の問題を解く</Button>
       </section>
       <button class="secondary-button" onClick={props.onAll}>
-        問題一覧へ
+        全体から解く
       </button>
-      <p class="notice">問題はAZ-900とは関係のない架空の内容です。</p>
+      <p class="notice">問題は概念では絞り込まれず、AZ-900とは関係のない架空の内容です。</p>
     </main>
   )
 }
