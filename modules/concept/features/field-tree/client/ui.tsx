@@ -8,7 +8,6 @@ export type FieldTreeProps = { onAll: () => void; onBack: () => void }
 
 export const FieldTree = (props: FieldTreeProps): JSX.Element => {
   const [selected, setSelected] = createSignal('基礎')
-  const [root, setRoot] = createSignal('情報技術')
   const [catalog, setCatalog] = createSignal<Catalog>()
   const [loading, setLoading] = createSignal(true)
   const [error, setError] = createSignal(false)
@@ -37,6 +36,30 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
   const fields = () => catalog()?.fields ?? []
   const childrenOf = (parent: string) => fields().filter((field) => field.parent === parent)
   const selectedField = () => fields().find((field) => field.id === selected())
+  createEffect(
+    () => [loading(), catalog(), selected()],
+    ([isLoading, currentCatalog]) => {
+      if (!isLoading && currentCatalog) {
+        ;[...document.querySelectorAll<HTMLElement>('.field-tree [role="group"]')].toReversed().forEach((group) => {
+          const parent = group.parentElement
+          const parentNode = parent?.querySelector<HTMLElement>(':scope > .field-item, :scope > .field-root-label')
+          const children = [...group.children]
+          if (!parentNode || children.length === 0) return
+          const first = children[0]?.querySelector(':scope > .field-item')
+          const last = children.at(-1)?.querySelector(':scope > .field-item')
+          if (!first || !last) return
+          const center = (first.getBoundingClientRect().left + last.getBoundingClientRect().right) / 2
+          const groupRect = group.getBoundingClientRect()
+          const shift = center - (groupRect.left + groupRect.width / 2)
+          group.style.setProperty('--field-stem-shift', `${shift}px`)
+          parentNode.style.transform = `translateX(${shift}px)`
+        })
+        document
+          .querySelector('.field-item[aria-pressed="true"]')
+          ?.scrollIntoView({ block: 'nearest', inline: 'center' })
+      }
+    },
+  )
   const renderField = (fieldId: string, level: number): JSX.Element => {
     const field = fields().find((item) => item.id === fieldId)!
     const children = childrenOf(field.id)
@@ -75,27 +98,14 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
         <p role="alert">分野を読み込めませんでした。再読み込みしてください。</p>
       </Show>
       <Show when={catalog()}>
-        <nav class="root-field-selector" aria-label="分野の大分類">
-          <For each={fields().filter((field) => !field.parent)}>
-            {(field) => (
-              <button
-                type="button"
-                aria-pressed={root() === field.id ? 'true' : 'false'}
-                onClick={() => {
-                  setRoot(field.id)
-                  setSelected(field.id)
-                }}
-              >
-                {field.name}
-              </button>
-            )}
-          </For>
-        </nav>
         <nav aria-label="学習分野" class="field-tree-wrap">
           <ul class="field-tree" role="tree" aria-label="学習分野">
-            <For each={fields().filter((field) => !field.parent && field.id === root())}>
-              {(field) => renderField(field.id, 1)}
-            </For>
+            <li class="field-tree-root" role="none">
+              <span class="field-root-label">分野</span>
+              <ul role="group">
+                <For each={fields().filter((field) => !field.parent)}>{(field) => renderField(field.id, 1)}</For>
+              </ul>
+            </li>
           </ul>
         </nav>
         <section class="field-exams" aria-live="polite" aria-labelledby="field-exams-title">

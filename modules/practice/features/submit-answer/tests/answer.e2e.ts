@@ -167,45 +167,47 @@ test('list → concept map → real quiz → correct and incorrect results → n
   await expect(page.getByText('問題は架空の内容で、資格や分野では絞り込まれません。')).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  const rootButtons = page.locator('.root-field-selector button')
-  await expect(rootButtons).toHaveText(['情報技術', 'ビジネス'])
-  const fieldPositions = await page
-    .locator('.field-tree > li > ul > li')
-    .evaluateAll((items) =>
-      items.map((item) => ({ x: item.getBoundingClientRect().x, y: item.getBoundingClientRect().y })),
-    )
-  expect(fieldPositions).toHaveLength(5)
-  expect(fieldPositions[0]?.y).toBe(fieldPositions[1]?.y)
-  expect(fieldPositions[2]?.y).toBe(fieldPositions[3]?.y)
-  expect(new Set(fieldPositions.map(({ x }) => x)).size).toBe(2)
-  const branchGeometry = await page.locator('.field-tree > li > ul > li').evaluateAll((items) =>
-    items.map((item) => {
-      const list = item.parentElement!
-      const listRect = list.getBoundingClientRect()
-      const itemRect = item.getBoundingClientRect()
-      const boxRect = item.querySelector(':scope > .field-item')!.getBoundingClientRect()
-      const branch = getComputedStyle(item, '::before')
-      const branchTop = itemRect.y + Number.parseFloat(branch.top)
-      const branchWidth = Number.parseFloat(branch.width)
-      const branchStart = item.matches(':nth-child(odd)')
-        ? itemRect.right - Number.parseFloat(branch.right) - branchWidth
-        : itemRect.left + Number.parseFloat(branch.left)
-      const branchEnd = branchStart + branchWidth
-      const trunkX = listRect.x + listRect.width / 2
-      const touchesTrunk = item.matches(':nth-child(odd)')
-        ? Math.abs(branchEnd - trunkX) <= 1
-        : Math.abs(branchStart - trunkX) <= 1
-      const touchesBox = item.matches(':nth-child(odd)')
-        ? Math.abs(branchStart - boxRect.right) <= 1
-        : Math.abs(branchEnd - boxRect.left) <= 1
-      const centeredOnBox = Math.abs(branchTop - (boxRect.y + boxRect.height / 2)) <= 1
-      return { touchesTrunk, touchesBox, centeredOnBox }
+  await expect(page.locator('.field-root-label')).toHaveText('分野')
+  await expect(page.locator('.field-tree > .field-tree-root > ul > li > .field-item')).toHaveText([
+    '情報技術',
+    'ビジネス',
+  ])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect
+    .poll(() => page.locator('.field-tree-wrap').evaluate((element) => element.scrollWidth > element.clientWidth))
+    .toBe(true)
+  const treeGeometry = await page.locator('.field-tree li:has(> ul)').evaluateAll((parents) =>
+    parents.map((parent) => {
+      const parentBox = parent
+        .querySelector(':scope > .field-item, :scope > .field-root-label')!
+        .getBoundingClientRect()
+      const group = parent.querySelector(':scope > ul')!
+      const children = [...group.children]
+      const boxes = children.map((child) => child.querySelector(':scope > .field-item')!.getBoundingClientRect())
+      const center = (boxes[0]!.left + boxes.at(-1)!.right) / 2
+      const groupRect = group.getBoundingClientRect()
+      const groupStyle = getComputedStyle(group, '::before')
+      const stemX = groupRect.left + Number.parseFloat(groupStyle.left)
+      const stemTop = groupRect.top + Number.parseFloat(groupStyle.top)
+      const stemBottom = stemTop + Number.parseFloat(groupStyle.height)
+      const barY = children[0]!.getBoundingClientRect().top
+      return {
+        centered: Math.abs((parentBox.left + parentBox.right) / 2 - center) <= 1,
+        sameSiblingY: new Set(boxes.map(({ y }) => y)).size === 1,
+        stemTouchesParent:
+          Math.abs(stemX - (parentBox.left + parentBox.right) / 2) <= 1 && Math.abs(stemTop - parentBox.bottom) <= 1,
+        stemTouchesBar: Math.abs(stemBottom - barY) <= 1,
+      }
     }),
   )
-  expect(branchGeometry).toHaveLength(5)
+  expect(treeGeometry.length).toBeGreaterThan(0)
   expect(
-    branchGeometry.every(({ touchesTrunk, touchesBox, centeredOnBox }) => touchesTrunk && touchesBox && centeredOnBox),
-    JSON.stringify(branchGeometry),
+    treeGeometry.every(
+      ({ centered, sameSiblingY, stemTouchesParent, stemTouchesBar }) =>
+        centered && sameSiblingY && stemTouchesParent && stemTouchesBar,
+    ),
+    JSON.stringify(treeGeometry),
   ).toBe(true)
   await expect
     .poll(() =>
@@ -220,59 +222,24 @@ test('list → concept map → real quiz → correct and incorrect results → n
     .toBe(true)
   await expect.poll(() => page.locator('.field-item[aria-pressed="true"]').evaluate((item) => item.tabIndex)).toBe(0)
   await page.screenshot({ path: `${screenshotDirectory}/tree.png`, fullPage: true })
-  await rootButtons.nth(1).click()
-  await expect(page.getByRole('treeitem', { name: 'マネジメント' })).toBeVisible()
-  await expect(page.locator('.field-tree > li > ul > li > .field-item')).toHaveText(['マネジメント', '会計', '金融'])
-  const businessPositions = await page
-    .locator('.field-tree > li > ul > li')
-    .evaluateAll((items) =>
-      items.map((item) => ({ x: item.getBoundingClientRect().x, y: item.getBoundingClientRect().y })),
-    )
-  expect(businessPositions).toHaveLength(3)
-  expect(new Set(businessPositions.map(({ y }) => y)).size).toBe(2)
-  expect(new Set(businessPositions.map(({ x }) => x)).size).toBe(2)
-  const businessGeometry = await page.locator('.field-tree > li > ul > li').evaluateAll((items) =>
-    items.map((item) => {
-      const list = item.parentElement!
-      const listRect = list.getBoundingClientRect()
-      const itemRect = item.getBoundingClientRect()
-      const boxRect = item.querySelector(':scope > .field-item')!.getBoundingClientRect()
-      const branch = getComputedStyle(item, '::before')
-      const branchTop = itemRect.y + Number.parseFloat(branch.top)
-      const branchWidth = Number.parseFloat(branch.width)
-      const branchStart = item.matches(':nth-child(odd)')
-        ? itemRect.right - Number.parseFloat(branch.right) - branchWidth
-        : itemRect.left + Number.parseFloat(branch.left)
-      const branchEnd = branchStart + branchWidth
-      const trunkX = listRect.x + listRect.width / 2
-      const touchesTrunk = item.matches(':nth-child(odd)')
-        ? Math.abs(branchEnd - trunkX) <= 1
-        : Math.abs(branchStart - trunkX) <= 1
-      const touchesBox = item.matches(':nth-child(odd)')
-        ? Math.abs(branchStart - boxRect.right) <= 1
-        : Math.abs(branchEnd - boxRect.left) <= 1
-      const centeredOnBox = Math.abs(branchTop - (boxRect.y + boxRect.height / 2)) <= 1
-      return { touchesTrunk, touchesBox, centeredOnBox }
-    }),
-  )
-  expect(businessGeometry).toHaveLength(3)
-  expect(
-    businessGeometry.every(
-      ({ touchesTrunk, touchesBox, centeredOnBox }) => touchesTrunk && touchesBox && centeredOnBox,
-    ),
-    JSON.stringify(businessGeometry),
-  ).toBe(true)
-  await page.screenshot({ path: `${screenshotDirectory}/tree-business.png`, fullPage: true })
-  await page.locator('html').evaluate((element) => element.setAttribute('data-theme', 'dark'))
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await page.screenshot({ path: `${screenshotDirectory}/tree-dark.png`, fullPage: true })
-  await page.locator('html').evaluate((element) => element.removeAttribute('data-theme'))
-  await rootButtons.nth(0).click()
-  await expect(page.getByRole('treeitem', { name: 'アクセス管理' })).toBeVisible()
+  await page.locator('.field-screen').evaluate((screen) => {
+    screen.style.width = 'max-content'
+    const tree = screen.querySelector<HTMLElement>('.field-tree-wrap')!
+    tree.style.width = 'max-content'
+    tree.style.overflow = 'visible'
+  })
+  const fullTreeWidth = await page.locator('.field-tree').evaluate((tree) => tree.scrollWidth + 48)
+  await page.setViewportSize({ width: fullTreeWidth, height: 2200 })
+  await page.screenshot({ path: `${screenshotDirectory}/tree-full.png`, fullPage: true })
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('treeitem', { name: 'アクセス管理' }).click()
   await expect(page.getByRole('treeitem', { name: 'アクセス管理' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('heading', { name: 'アクセス管理の資格' })).toBeVisible()
   await expect(page.getByRole('list').filter({ has: page.getByText('AZ-104', { exact: true }) })).toHaveCount(1)
+  await page.locator('html').evaluate((element) => element.setAttribute('data-theme', 'dark'))
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.screenshot({ path: `${screenshotDirectory}/tree-dark.png`, fullPage: true })
+  await page.locator('html').evaluate((element) => element.removeAttribute('data-theme'))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.getByRole('button', { name: '全体から解く' }).click()
   await expect(page.getByRole('heading', { name: '架空の港に停泊する船は？' })).toBeVisible()

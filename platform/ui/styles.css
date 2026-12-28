@@ -316,30 +316,10 @@ h2 {
   min-height: 44px;
   margin: 0 0 14px;
 }
-.root-field-selector {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 7px;
-  margin-top: 12px;
-}
-.root-field-selector button {
-  min-height: 44px;
-  padding: 5px 4px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-.root-field-selector button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-on);
-}
 .field-tree-wrap {
   max-width: 100%;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   padding: 8px 0;
 }
 .field-tree,
@@ -350,116 +330,96 @@ h2 {
   padding: 0;
 }
 .field-tree {
-  width: 100%;
-  position: relative;
+  width: max-content;
 }
-.field-tree > li {
+.field-tree-root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+}
+.field-root-label,
+.field-item {
+  min-height: 44px;
+  width: max-content;
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--foreground);
+  padding: 7px 8px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-align: left;
+}
+.field-root-label {
   display: flex;
   align-items: center;
-  flex-direction: column;
-  position: relative;
-  width: 100%;
 }
-.field-tree > li > ul {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  position: relative;
-  width: 100%;
-  margin-top: 16px;
-  row-gap: 8px;
-}
-.field-tree > li > ul::before {
-  content: '';
-  position: absolute;
-  top: -16px;
-  bottom: 22px;
-  left: 50%;
-  border-left: 1.5px solid var(--border-soft);
-}
-.field-tree > li > ul > li {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  min-width: 0;
-  padding-top: 16px;
-}
-.field-tree > li > ul > li:nth-child(odd) {
-  align-items: flex-end;
-  padding-right: 6px;
-}
-.field-tree > li > ul > li:nth-child(even) {
-  align-items: flex-start;
-  padding-left: 6px;
-}
-.field-tree > li > ul > li::before {
-  content: '';
-  position: absolute;
-  top: 38px;
-  border-top: 1.5px solid var(--border-soft);
-}
-.field-tree > li > ul > li:nth-child(odd)::before {
-  right: 0;
-  width: 6px;
-}
-.field-tree > li > ul > li:nth-child(even)::before {
-  left: 0;
-  width: 6px;
-}
+.field-tree-root > ul,
 .field-tree ul ul {
   display: flex;
   justify-content: center;
   position: relative;
+  padding-top: 24px;
 }
+.field-tree-root > ul {
+  width: max-content;
+}
+.field-tree-root > ul::before,
 .field-tree ul ul::before {
   content: '';
   position: absolute;
   top: 0;
-  left: 50%;
-  height: 16px;
+  left: calc(50% + var(--field-stem-shift, 0px));
+  height: 24px;
   border-left: 1.5px solid var(--border-soft);
 }
+.field-tree-root > ul > li,
 .field-tree ul ul > li {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   align-items: center;
   position: relative;
-  min-width: 0;
-  padding: 16px 3px 0;
+  padding: 24px 8px 0;
 }
+.field-tree-root > ul > li::before,
+.field-tree ul ul > li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top: 1.5px solid var(--border-soft);
+}
+.field-tree-root > ul > li::after,
 .field-tree ul ul > li::after {
   content: '';
   position: absolute;
   top: 0;
   left: 50%;
-  height: 16px;
+  height: 24px;
   border-left: 1.5px solid var(--border-soft);
 }
+.field-tree-root > ul > li:first-child::before,
+.field-tree ul ul > li:first-child::before {
+  left: 50%;
+}
+.field-tree-root > ul > li:last-child::before,
+.field-tree ul ul > li:last-child::before {
+  right: 50%;
+}
+.field-tree-root > ul > li:only-child::before,
+.field-tree ul ul > li:only-child::before {
+  display: none;
+}
 .field-item {
-  min-height: 44px;
-  width: 100%;
-  text-align: left;
-  white-space: nowrap;
-  overflow-wrap: normal;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border: 1.5px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--foreground);
-  padding: 7px 4px;
-  line-height: 1.4;
-}
-.field-tree > li > .field-item {
-  width: max-content;
-}
-.field-tree ul ul .field-item {
-  width: max-content;
-  max-width: 100%;
+  font: inherit;
+  cursor: pointer;
 }
 .field-item[aria-pressed='true'] {
   border: 3px solid var(--accent);
-  padding: 5.5px 2.5px;
+  padding: 5.5px 6.5px;
   font-weight: 600;
 }
 .field-exams {
