@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { registerGetCatalogRoute } from '#modules/concept/server.ts'
 import { registerGetQuestionRoute } from '#modules/practice/features/get-question/server/route.ts'
 import { registerSubmitAnswerRoute } from '#modules/practice/features/submit-answer/server/route.ts'
 import type { PracticeBindings } from '#modules/practice/contract.ts'
@@ -18,6 +19,7 @@ app.notFound((context) =>
     ? problem(404, 'Not Found', 'The requested API resource was not found.')
     : context.text('404 Not Found', 404),
 )
+registerGetCatalogRoute(app)
 registerGetQuestionRoute(app)
 registerSubmitAnswerRoute(app)
 

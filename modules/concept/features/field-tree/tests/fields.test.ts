@@ -1,118 +1,79 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { exams, examsUnderField, fields } from '#modules/concept/domain.ts'
-import { convertOntology } from '@tooling/exam-ontology.ts'
+import { buildFieldClosure } from '#modules/concept/database/field-closure.ts'
 
-const ontology = readFileSync(new URL('../../../../../ontology.ttl', import.meta.url), 'utf8')
-const base =
-  '@prefix : <https://algernon.example/ontology#> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . :provider a owl:AnnotationProperty . :sample a owl:DatatypeProperty . :ExamProvider a rdfs:Class . :providerAzure a owl:NamedIndividual , :ExamProvider ; rdfs:label "Azure"@en . '
-const makeExam = (extra: string) => `${base} :item a owl:NamedIndividual ; ${extra} .`
+const migration = readFileSync(
+  new URL('../../../../../modules/practice/database/migrations/0001_catalog.sql', import.meta.url),
+  'utf8',
+)
+const links = [
+  { id: '情報技術' },
+  { id: '基礎', parent: '情報技術' },
+  { id: '開発', parent: '情報技術' },
+  { id: 'マネジメント', parent: '情報技術' },
+  { id: 'インフラ', parent: '情報技術' },
+  { id: 'データ・AI', parent: '情報技術' },
+  { id: 'セキュリティ', parent: '情報技術' },
+  { id: 'ネットワーク', parent: 'インフラ' },
+  { id: '機械学習', parent: 'データ・AI' },
+  { id: 'アクセス管理', parent: 'セキュリティ' },
+  { id: '会計' },
+  { id: '金融' },
+]
 
-describe('learning field ontology', () => {
-  it('converts exam metadata and field hierarchy from ontology.ttl', () => {
-    const data = convertOntology(ontology)
-    expect(data.exams).toHaveLength(19)
-    expect(data.exams.map(({ label }) => label)).toEqual([
-      'Azure Fundamentals',
-      'Azure AI Apps and Agents Developer',
-      'Azure AI Cloud Developer',
-      'Azure Administrator',
-      'Azure Solutions Architect Expert',
-      'Azure Network Engineer',
-      'GitHub Foundations',
-      'GitHub Actions',
-      'GitHub Copilot',
-      'GitHub Agentic AI Developer',
-      'Cloud Practitioner',
-      'Solutions Architect Associate',
-      '基本情報技術者',
-      '情報処理安全確保支援士',
-      '高度情報技術（システム）',
-      '高度情報技術（データ・AI）',
-      '高度情報技術（マネジメント）',
-      'G検定',
-      'E資格',
+describe('field closure and seeded catalog', () => {
+  it('builds self, parent, and ancestor rows and rejects cycles', () => {
+    expect(buildFieldClosure([{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'b' }])).toEqual([
+      { ancestorId: 'a', descendantId: 'a', depth: 0 },
+      { ancestorId: 'b', descendantId: 'b', depth: 0 },
+      { ancestorId: 'a', descendantId: 'b', depth: 1 },
+      { ancestorId: 'c', descendantId: 'c', depth: 0 },
+      { ancestorId: 'b', descendantId: 'c', depth: 1 },
+      { ancestorId: 'a', descendantId: 'c', depth: 2 },
     ])
-    expect(data.exams.find(({ id }) => id === 'AZ-900')?.fields).toEqual(['基礎'])
-    expect(data.exams.find(({ id }) => id === 'AI-200')?.fields).toEqual(['開発', 'データ・AI'])
-    expect(data.exams.find(({ id }) => id === 'AZ-104')?.fields).toEqual(['インフラ', 'アクセス管理'])
-    expect(data.exams.find(({ id }) => id === 'AZ-700')?.fields).toEqual(['ネットワーク'])
-    expect(data.exams.find(({ id }) => id === '支援士')?.fields).toEqual(['セキュリティ'])
-    expect(data.exams.find(({ id }) => id === 'G検定')?.fields).toEqual(['機械学習'])
-    expect(fields).toEqual(data.fields)
-    expect(exams).toEqual(
-      data.exams.map(({ id, label, code, fields: examFields }) => ({ id, label: code ?? label, fields: examFields })),
-    )
-    expect(exams.find(({ id }) => id === 'AZ-104')?.label).toBe('AZ-104')
-    expect(exams.find(({ id }) => id === '支援士')?.label).toBe('情報処理安全確保支援士')
-  })
-
-  it('keeps providers in ontology declaration order', () => {
-    expect(convertOntology(ontology).providers).toEqual(['Azure', 'GitHub', 'AWS', 'IPA', 'JDLA'])
-  })
-
-  it('accepts a provider declared in the ontology without converter changes', () => {
-    const expanded = `${base} :providerNew a owl:NamedIndividual , :ExamProvider ; rdfs:label "New"@en . :item a owl:NamedIndividual ; rdfs:label "Item" ; :provider :providerNew ; :sample false .`
-    expect(convertOntology(expanded).providers).toEqual(['Azure', 'New'])
-  })
-
-  it('rejects missing labels and providers, unknown providers and fields, and subclass cycles', () => {
-    expect(() => convertOntology(makeExam(':provider :providerAzure ; :sample false'))).toThrow(
-      'exam item is missing rdfs:label',
-    )
-    expect(() => convertOntology(makeExam('rdfs:label "Item" ; :sample false'))).toThrow(
-      'exam item is missing provider',
-    )
-    expect(() => convertOntology(makeExam('rdfs:label "Item" ; :provider :other ; :sample false'))).toThrow(
-      'unknown provider other',
-    )
     expect(() =>
-      convertOntology(
-        `${base} :item a owl:NamedIndividual , :missing ; rdfs:label "Item" ; :provider :providerAzure ; :sample false .`,
-      ),
-    ).toThrow('unknown field missing')
-    expect(() =>
-      convertOntology(
-        `${base} :a a owl:Class ; rdfs:subClassOf :b ; rdfs:label "A" . :b a owl:Class ; rdfs:subClassOf :a ; rdfs:label "B" .`,
-      ),
-    ).toThrow('subclass cycle')
+      buildFieldClosure([
+        { id: 'a', parent: 'b' },
+        { id: 'b', parent: 'a' },
+      ]),
+    ).toThrow('cycle')
+    expect(() => buildFieldClosure([{ id: 'a', parent: 'missing' }])).toThrow('Unknown parent')
   })
 
-  it('returns exams under a field and its descendants once each', () => {
-    expect(examsUnderField('基礎').map(({ id }) => id)).toEqual(['AZ-900', 'AWSCloudPractitioner', '基本情報'])
-    expect(examsUnderField('マネジメント').map(({ id }) => id)).toEqual(['高度情報マネジメント'])
-    expect(examsUnderField('開発').map(({ id }) => id)).toEqual([
-      'AI-200',
-      'GH-900',
-      'GH-200',
-      'GH-300',
-      'GH-600',
-      '高度情報システム',
-    ])
-    expect(examsUnderField('インフラ').map(({ id }) => id)).toEqual([
-      'AZ-104',
-      'AZ-305',
-      'AZ-700',
-      'AWSSolutionsArchitectAssociate',
-      '高度情報システム',
-    ])
-    expect(examsUnderField('ネットワーク').map(({ id }) => id)).toEqual(['AZ-700'])
-    expect(examsUnderField('データ・AI').map(({ id }) => id)).toEqual([
-      'AI-103',
-      'AI-200',
-      'GH-300',
-      'GH-600',
-      '高度情報データAI',
-      'G検定',
-      'E資格',
-    ])
-    expect(examsUnderField('セキュリティ').map(({ id }) => id)).toEqual(['AZ-104', '支援士'])
-    expect(examsUnderField('アクセス管理').map(({ id }) => id)).toEqual(['AZ-104'])
-    expect(new Set(examsUnderField('情報技術').map(({ id }) => id)).size).toBe(examsUnderField('情報技術').length)
-    assert.deepEqual(
-      examsUnderField('未定義').map((exam) => exam.id),
-      [],
-    )
+  it('seeds the complete public catalog with closure rows matching parent links', () => {
+    const db = new DatabaseSync(':memory:')
+    try {
+      db.exec(
+        readFileSync(
+          new URL('../../../../../modules/practice/database/migrations/0000_init.sql', import.meta.url),
+          'utf8',
+        ),
+      )
+      for (const statement of migration.split('--> statement-breakpoint').map((part) => part.trim()))
+        if (statement) db.exec(statement)
+      const actual = db
+        .prepare(
+          'SELECT ancestor_id AS ancestorId, descendant_id AS descendantId, depth FROM field_closure ORDER BY descendant_id, depth DESC, ancestor_id',
+        )
+        .all()
+        .map((row) => ({ ...row }))
+      const expected = buildFieldClosure(links).toSorted(
+        (a, b) =>
+          a.descendantId.localeCompare(b.descendantId) || b.depth - a.depth || a.ancestorId.localeCompare(b.ancestorId),
+      )
+      assert.deepEqual(actual, expected)
+      expect(db.prepare('SELECT COUNT(*) AS count FROM providers').get()).toEqual({ count: 8 })
+      expect(db.prepare('SELECT COUNT(*) AS count FROM fields').get()).toEqual({ count: 12 })
+      expect(db.prepare('SELECT COUNT(*) AS count FROM exams').get()).toEqual({ count: 22 })
+      expect(db.prepare('SELECT COUNT(*) AS count FROM exams WHERE acquired <> 0').get()).toEqual({ count: 0 })
+      expect(db.prepare("SELECT is_sample FROM exams WHERE id = 'az-900'").get()).toEqual({ is_sample: 1 })
+      expect(db.prepare("SELECT COUNT(*) AS count FROM exam_fields WHERE exam_id = 'ai-200'").get()).toEqual({
+        count: 2,
+      })
+    } finally {
+      db.close()
+    }
   })
 })

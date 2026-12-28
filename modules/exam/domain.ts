@@ -1,15 +1,5 @@
-import { data } from 'virtual:algernon-ontology'
-
 export type Provider = string
-export type Exam = { provider: Provider; name: string; code?: string; sample: boolean }
-
-export const providers: readonly Provider[] = data.providers
-export const exams: readonly Exam[] = data.exams.map(({ provider, label, code, sample }) => ({
-  provider,
-  name: label,
-  ...(code ? { code } : {}),
-  sample,
-}))
+export type Exam = { provider: Provider; name: string; code?: string; sample: boolean; acquired: boolean }
 
 export const filterExams = (items: readonly Exam[], provider: Provider, query: string): Exam[] => {
   const normalizedQuery = query.trim().toLocaleLowerCase()
