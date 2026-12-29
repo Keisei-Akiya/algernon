@@ -14,6 +14,7 @@ export default defineConfig(({ mode, isPreview }) => {
       entrypoint,
       workersDev: true,
       previewUrls: true,
+      assets: { notFoundHandling: 'single-page-application', runWorkerFirst: ['/api/*'] },
       env: {
         DB: bindings.d1(
           development ? { name: 'algernon-local' } : { name: databaseName, ...(databaseId ? { id: databaseId } : {}) },

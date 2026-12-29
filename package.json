@@ -4,6 +4,8 @@
   "type": "module",
   "imports": {
     "#modules/*": "./modules/*",
+    "#apps/*": "./apps/*",
+    "#platform/*": "./platform/*",
     "#tooling/*": "./tooling/*"
   },
   "scripts": {
@@ -30,7 +32,16 @@
     "issue:delivery:e2e": "vitest run tooling/tests/issue-delivery.e2e.test.ts tooling/tests/issue-delivery-server.e2e.test.ts"
   },
   "dependencies": {
-    "drizzle-orm": "^0.45.4"
+    "@solidjs/web": "2.0.6",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/solid-router": "2.0.0-rc.12",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/solid": "0.1.0-beta.25",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.6",
+    "solid-js": "2.0.6",
+    "tailwindcss": "4.3.5",
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@temporalio/client": "1.28.0",
@@ -50,6 +61,7 @@
     "oxlint-tsgolint": "^7.1.2000",
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.29.0"

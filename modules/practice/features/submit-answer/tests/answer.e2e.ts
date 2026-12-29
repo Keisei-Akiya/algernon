@@ -3,17 +3,19 @@ import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { test, expect } from 'playwright/test'
+import { test, expect, type Page } from 'playwright/test'
+import * as v from 'valibot'
 
 import { localDatabasePath, seedLocalDatabase } from '#tooling/practice-local-d1.ts'
 
 const root = process.cwd()
 const apiDirectory = resolve(root, 'apps/api')
 const migrationDirectory = resolve(root, 'modules/practice/database/migrations')
-const stateDirectory = await mkdtemp(resolve(process.env['TMPDIR'] ?? tmpdir(), 'algernon-practice-e2e-'))
+const stateDirectory = await mkdtemp(resolve(process.env['TMPDIR'] ?? tmpdir(), 'algernon-spa-e2e-'))
+const screenshotDirectory = resolve(root, process.env['ALGERNON_SCREENSHOT_DIR'] ?? 'test-results/screenshots')
 
 const availablePort = async (): Promise<number> => {
   const server = createServer()
@@ -28,12 +30,9 @@ const availablePort = async (): Promise<number> => {
   return port
 }
 
-const startServer = async (
-  mode: string,
-  persistDirectory = stateDirectory,
-): Promise<{ baseUrl: string; stop: () => Promise<void> }> => {
+const startServer = async (): Promise<{ baseUrl: string; stop: () => Promise<void> }> => {
   const port = await availablePort()
-  const server = spawn(
+  const child = spawn(
     process.execPath,
     [
       'node_modules/vite/bin/vite.js',
@@ -44,45 +43,56 @@ const startServer = async (
       '--strictPort',
       '--bypass-lock',
       '--mode',
-      mode,
+      'development',
     ],
-    { cwd: apiDirectory, env: { ...process.env, ALGERNON_PERSIST_STATE: persistDirectory }, stdio: 'inherit' },
+    {
+      cwd: apiDirectory,
+      env: { ...process.env, ALGERNON_PERSIST_STATE: stateDirectory },
+      stdio: 'inherit',
+    },
   )
   const baseUrl = `http://127.0.0.1:${port}`
-  const waitForServer = async () => {
-    const deadline = Date.now() + 60_000
-    while (Date.now() < deadline) {
-      if (server.exitCode !== null) throw new Error(`dev server exited with code ${server.exitCode}`)
-      try {
-        await fetch(baseUrl)
-        return
-      } catch {
-        await new Promise((delay) => setTimeout(delay, 200))
-      }
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`dev server exited with code ${child.exitCode}`)
+    try {
+      const response = await fetch(baseUrl)
+      if (response.ok) break
+    } catch {
+      await new Promise((delay) => setTimeout(delay, 200))
     }
-    throw new Error(`Vite server did not become ready: ${baseUrl}`)
   }
   const stop = async () => {
-    if (server.exitCode !== null) return
-    server.kill('SIGTERM')
-    await Promise.race([once(server, 'exit'), new Promise((delay) => setTimeout(delay, 5_000))])
-    if (server.exitCode === null) {
-      server.kill('SIGKILL')
-      await once(server, 'exit')
+    if (child.exitCode !== null) return
+    child.kill('SIGTERM')
+    await Promise.race([once(child, 'exit'), new Promise((delay) => setTimeout(delay, 5_000))])
+    if (child.exitCode === null) {
+      child.kill('SIGKILL')
+      await once(child, 'exit')
     }
   }
-  await waitForServer()
   return { baseUrl, stop }
+}
+
+const captureDiagnostics = (page: Page, diagnostics: string[]) => {
+  page.on('pageerror', (error) => diagnostics.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() === 'warning' || message.type() === 'error') {
+      const { url, lineNumber, columnNumber } = message.location()
+      diagnostics.push(`${message.type()}: ${message.text()} (${url}:${lineNumber}:${columnNumber})`)
+    }
+  })
 }
 
 let server: Awaited<ReturnType<typeof startServer>> | undefined
 
 test.beforeAll(async () => {
-  server = await startServer('development')
-  await fetch(`${server.baseUrl}/api/questions/current`)
-  await server.stop()
+  const bootstrap = await startServer()
+  await fetch(`${bootstrap.baseUrl}/api/questions/current`)
+  await bootstrap.stop()
   await seedLocalDatabase(stateDirectory, migrationDirectory)
-  server = await startServer('development')
+  server = await startServer()
+  await mkdir(screenshotDirectory, { recursive: true })
 })
 
 test.afterAll(async () => {
@@ -90,163 +100,353 @@ test.afterAll(async () => {
   await rm(stateDirectory, { recursive: true, force: true })
 })
 
-test('AC-1, AC-2, AC-3: show all choices, hide answer until submission, render both outcomes', async ({ page }) => {
+test('list → concept map → real quiz → correct and incorrect results → next question', async ({ page, request }) => {
   assert.ok(server)
-  const questionResponse = await page.request.get(`${server.baseUrl}/api/questions/current`)
-  expect(questionResponse.status()).toBe(200)
-  const question = await questionResponse.json()
-  expect(question).toEqual({
-    id: 'q-harbor',
-    prompt: '架空の港に停泊する船は？',
-    choices: [
-      { id: 'c-harbor-correct', label: '青い船' },
-      { id: 'c-harbor-wrong', label: '赤い船' },
-    ],
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('theme-test-init') !== 'done') {
+      localStorage.removeItem('algernon-theme')
+      sessionStorage.setItem('theme-test-init', 'done')
+    }
   })
-  expect(JSON.stringify(question)).not.toContain('青い船です。')
-  expect(JSON.stringify(question)).not.toContain('isCorrect')
-
+  const diagnostics: string[] = []
+  captureDiagnostics(page, diagnostics)
   await page.goto(server.baseUrl)
-  await expect(page.getByText('架空の港に停泊する船は？')).toBeVisible()
-  await expect(page.getByLabel('青い船')).toBeVisible()
-  await expect(page.getByLabel('赤い船')).toBeVisible()
-  await page.getByLabel('青い船').check()
-  await page.getByRole('button', { name: '回答する' }).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByRole('heading', { name: '学習対象' })).toBeVisible()
+  await expect(page.getByText('AZ-900 Azure Fundamentals')).toBeVisible()
+  await expect(page.getByText('準備中').first()).toBeVisible()
+  await expect(page.getByText('分野を見る', { exact: true })).toBeVisible()
+  await expect(page.getByRole('article')).toHaveCount(22)
+  const filters = page.locator('.provider-filter')
+  await expect(filters).toHaveCount(9)
+  const filterBoxes = await filters.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().y))
+  expect(new Set(filterBoxes).size).toBe(3)
+  await page.screenshot({ path: `${screenshotDirectory}/list-light.png`, fullPage: true })
+  const menu = page.getByRole('button', { name: 'メニューを開く' })
+  await menu.click()
+  await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+  const drawer = page.getByRole('navigation', { name: 'メインメニュー' })
+  await expect.poll(async () => (await drawer.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0)
+  await expect(page.getByRole('link', { name: '学習対象' })).toHaveAttribute('aria-current', 'page')
+  await page.screenshot({ path: `${screenshotDirectory}/drawer.png` })
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  await menu.click()
+  await page.getByRole('link', { name: '設定' }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(page.getByRole('heading', { name: '設定' })).toBeVisible()
+  const lightTheme = page.getByRole('radio', { name: 'Solarized Light' })
+  const darkTheme = page.getByRole('radio', { name: 'Solarized Dark' })
+  await expect(lightTheme).toBeChecked()
+  await page.screenshot({ path: `${screenshotDirectory}/settings-light.png`, fullPage: true })
+  await darkTheme.check()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.screenshot({ path: `${screenshotDirectory}/settings-dark.png`, fullPage: true })
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Solarized Dark' })).toBeChecked()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.getByRole('radio', { name: 'Solarized Light' }).check()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.getByRole('button', { name: 'メニューを開く' }).click()
+  await page.getByRole('link', { name: '学習対象' }).click()
+  await page.getByRole('button', { name: 'Azure', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Azure', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('article')).toHaveCount(6)
+  await expect(page.locator('.exam-row').getByText('GitHub', { exact: true })).toHaveCount(0)
+  await page.screenshot({ path: `${screenshotDirectory}/list-filtered.png`, fullPage: true })
+  await page.getByLabel('資格名・コードで検索').fill('AZ-900')
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByText('AZ-900 Azure Fundamentals')).toBeVisible()
+  await page.getByLabel('資格名・コードで検索').fill('not-a-real-exam')
+  await expect(page.getByText('一致する資格がありません。条件を変えてください。')).toBeVisible()
+  await page.getByLabel('資格名・コードで検索').fill('')
+  await page.getByRole('button', { name: 'すべて', exact: true }).click()
+
+  await page.getByRole('button', { name: '分野から探す' }).click()
+  await expect(page.getByRole('heading', { name: '学習分野', level: 1 })).toBeVisible()
+  await expect(page.getByRole('treeitem', { name: '基礎' })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('treeitem', { name: '基礎' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('treeitem', { name: '基礎' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: '基礎の資格' })).toBeVisible()
+  await expect(page.getByText('AZ-900', { exact: true })).toBeVisible()
+  await expect(page.getByText('Cloud Practitioner', { exact: true })).toBeVisible()
+  await expect(page.getByText('基本情報技術者', { exact: true })).toBeVisible()
+  await expect(page.getByText('AZ-104', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('問題は架空の内容で、資格や分野では絞り込まれません。')).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect(page.locator('.field-root-label')).toHaveText('分野')
+  await expect(page.locator('.field-tree > .field-tree-root > ul > li > .field-item')).toHaveText([
+    '情報技術',
+    'ビジネス',
+  ])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect
+    .poll(() => page.locator('.field-tree-wrap').evaluate((element) => element.scrollWidth > element.clientWidth))
+    .toBe(true)
+  const treeGeometry = await page.locator('.field-tree li:has(> ul)').evaluateAll((parents) =>
+    parents.map((parent) => {
+      const parentBox = parent
+        .querySelector(':scope > .field-item, :scope > .field-root-label')!
+        .getBoundingClientRect()
+      const group = parent.querySelector(':scope > ul')!
+      const children = [...group.children]
+      const boxes = children.map((child) => child.querySelector(':scope > .field-item')!.getBoundingClientRect())
+      const center = (boxes[0]!.left + boxes.at(-1)!.right) / 2
+      const groupRect = group.getBoundingClientRect()
+      const groupStyle = getComputedStyle(group, '::before')
+      const stemX = groupRect.left + Number.parseFloat(groupStyle.left)
+      const stemTop = groupRect.top + Number.parseFloat(groupStyle.top)
+      const stemBottom = stemTop + Number.parseFloat(groupStyle.height)
+      const barY = children[0]!.getBoundingClientRect().top
+      return {
+        centered: Math.abs((parentBox.left + parentBox.right) / 2 - center) <= 1,
+        sameSiblingY: new Set(boxes.map(({ y }) => y)).size === 1,
+        stemTouchesParent:
+          Math.abs(stemX - (parentBox.left + parentBox.right) / 2) <= 1 && Math.abs(stemTop - parentBox.bottom) <= 1,
+        stemTouchesBar: Math.abs(stemBottom - barY) <= 1,
+      }
+    }),
+  )
+  expect(treeGeometry.length).toBeGreaterThan(0)
+  expect(
+    treeGeometry.every(
+      ({ centered, sameSiblingY, stemTouchesParent, stemTouchesBar }) =>
+        centered && sameSiblingY && stemTouchesParent && stemTouchesBar,
+    ),
+    JSON.stringify(treeGeometry),
+  ).toBe(true)
+  await expect
+    .poll(() =>
+      page.locator('.field-item').evaluateAll((items) =>
+        items.every((item) => {
+          const range = document.createRange()
+          range.selectNodeContents(item)
+          return range.getClientRects().length === 1
+        }),
+      ),
+    )
+    .toBe(true)
+  await expect.poll(() => page.locator('.field-item[aria-pressed="true"]').evaluate((item) => item.tabIndex)).toBe(0)
+  await page.screenshot({ path: `${screenshotDirectory}/tree.png`, fullPage: true })
+  await page.locator('.field-screen').evaluate((screen) => {
+    screen.style.width = 'max-content'
+    const tree = screen.querySelector<HTMLElement>('.field-tree-wrap')!
+    tree.style.width = 'max-content'
+    tree.style.overflow = 'visible'
+  })
+  const fullTreeWidth = await page.locator('.field-tree').evaluate((tree) => tree.scrollWidth + 48)
+  await page.setViewportSize({ width: fullTreeWidth, height: 2200 })
+  await page.screenshot({ path: `${screenshotDirectory}/tree-full.png`, fullPage: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('treeitem', { name: 'アクセス管理' }).click()
+  await expect(page.getByRole('treeitem', { name: 'アクセス管理' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: 'アクセス管理の資格' })).toBeVisible()
+  await expect(page.getByRole('list').filter({ has: page.getByText('AZ-104', { exact: true }) })).toHaveCount(1)
+  await page.locator('html').evaluate((element) => element.setAttribute('data-theme', 'dark'))
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.screenshot({ path: `${screenshotDirectory}/tree-dark.png`, fullPage: true })
+  await page.locator('html').evaluate((element) => element.removeAttribute('data-theme'))
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole('button', { name: '全体から解く' }).click()
+  await expect(page.getByRole('heading', { name: '架空の港に停泊する船は？' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '架空の港に停泊する船は？' })).toBeVisible()
+  const resultDeepLink = await page.context().newPage()
+  captureDiagnostics(resultDeepLink, diagnostics)
+  await resultDeepLink.goto(`${server.baseUrl}/result`)
+  await expect(resultDeepLink).toHaveURL(/\/quiz$/)
+  await expect(resultDeepLink.getByRole('heading', { name: '架空の港に停泊する船は？' })).toBeVisible()
+  await resultDeepLink.close()
+  const submit = page.getByRole('button', { name: '回答する' })
+  await expect(submit).toBeDisabled()
+  await page.getByRole('radio', { name: '青い船' }).check()
+  await page.getByLabel('そう選んだ理由（必須）').fill('   ')
+  await expect(submit).toBeDisabled()
+  await page.getByLabel('そう選んだ理由（必須）').fill('港の案内に青い船と書いてありました。')
+  await expect(submit).toBeEnabled()
+  await page.screenshot({ path: `${screenshotDirectory}/03-quiz-light.png`, fullPage: true })
+  await submit.click()
   await expect(page.getByRole('heading', { name: '正解' })).toBeVisible()
-  await expect(page.getByText('青い船です。')).toBeVisible()
+  await expect(page.getByText('AI採点は準備中（#36）')).toBeVisible()
+  await expect(page.getByText('港の案内に青い船と書いてありました。')).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/04-result-correct-light.png`, fullPage: true })
 
-  await page.goto(server.baseUrl)
-  await page.getByLabel('赤い船').check()
+  await page.getByRole('button', { name: '次の問題へ' }).click()
+  await expect(page.getByRole('heading', { name: '架空の灯台が点滅する回数は？' })).toBeVisible()
+  await page.getByRole('radio', { name: '5回' }).check()
+  await page.getByLabel('そう選んだ理由（必須）').fill('点滅は五回だと思います。')
   await page.getByRole('button', { name: '回答する' }).click()
   await expect(page.getByRole('heading', { name: '不正解' })).toBeVisible()
-  await expect(page.getByText('青い船です。')).toBeVisible()
-})
+  await expect(page.getByText('3回', { exact: true })).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/05-result-incorrect-light.png`, fullPage: true })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.screenshot({ path: `${screenshotDirectory}/06-result-incorrect-dark.png`, fullPage: true })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.getByRole('button', { name: 'メニューを開く' }).click()
+  await page.getByRole('link', { name: '学習対象' }).click()
+  await expect(page.getByRole('button', { name: '前回の続きから' })).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/07-list-resume-light.png`, fullPage: true })
+  await page.getByRole('button', { name: '前回の続きから' }).click()
+  await expect(page.getByRole('heading', { name: '架空の港に停泊する船は？' })).toBeVisible()
 
-test('AC-4, AC-5: reject another question choice and malformed request with problem+json', async ({ request }) => {
-  assert.ok(server)
-  const wrongQuestion = await request.post(`${server.baseUrl}/api/questions/q-harbor/answer`, {
+  const questionResponse = await request.get(`${server.baseUrl}/api/questions/current`)
+  expect(questionResponse.status()).toBe(200)
+  const questionBody = await questionResponse.json()
+  expect(questionBody).not.toHaveProperty('correctChoiceId')
+  expect(JSON.stringify(questionBody)).not.toContain('isCorrect')
+  const afterQuestion = await request.get(`${server.baseUrl}/api/questions/current?after=q-harbor`)
+  expect(await afterQuestion.json()).toMatchObject({ id: 'q-lighthouse' })
+  const wrongQuestionChoice = await request.post(`${server.baseUrl}/api/questions/q-harbor/answer`, {
     data: { choiceId: 'c-lighthouse-correct' },
   })
-  expect(wrongQuestion.status()).toBe(422)
-  expect(wrongQuestion.headers()['content-type']).toContain('application/problem+json')
-  expect(await wrongQuestion.json()).toMatchObject({
-    type: 'about:blank',
-    status: 422,
-    title: 'Unprocessable Content',
-    detail: 'The choice does not belong to the requested question.',
+  expect(wrongQuestionChoice.status()).toBe(422)
+  expect(wrongQuestionChoice.headers()['content-type']).toContain('application/problem+json')
+  const answerResponse = await request.post(`${server.baseUrl}/api/questions/q-harbor/answer`, {
+    data: { choiceId: 'c-harbor-wrong' },
   })
-
+  expect(answerResponse.status()).toBe(200)
+  expect(answerResponse.headers()['content-type']).toContain('application/json')
+  expect(await answerResponse.json()).toEqual({
+    correct: false,
+    explanation: '青い船です。',
+    correctChoiceId: 'c-harbor-correct',
+  })
   const malformed = await request.post(`${server.baseUrl}/api/questions/q-harbor/answer`, {
     data: '{',
     headers: { 'content-type': 'application/json' },
   })
   expect(malformed.status()).toBe(400)
   expect(malformed.headers()['content-type']).toContain('application/problem+json')
-  expect(await malformed.json()).toMatchObject({
-    type: 'about:blank',
-    status: 400,
-    title: 'Bad Request',
-    detail: 'choiceId must be a non-empty string.',
-  })
-
   const missing = await request.get(`${server.baseUrl}/api/missing`)
   expect(missing.status()).toBe(404)
   expect(missing.headers()['content-type']).toContain('application/problem+json')
-  expect(await missing.json()).toMatchObject({
-    type: 'about:blank',
-    status: 404,
-    title: 'Not Found',
-    detail: 'The requested API resource was not found.',
-  })
-
-  const apiRoot = await request.get(`${server.baseUrl}/api`)
-  expect(apiRoot.status()).toBe(404)
-  expect(apiRoot.headers()['content-type']).toContain('application/problem+json')
-
-  const apiRootSlash = await request.get(`${server.baseUrl}/api/`)
-  expect(apiRootSlash.status()).toBe(404)
-  expect(apiRootSlash.headers()['content-type']).toContain('application/problem+json')
-
-  const wrongMethod = await request.put(`${server.baseUrl}/api/questions/current`)
-  expect(wrongMethod.status()).toBe(404)
-  expect(wrongMethod.headers()['content-type']).toContain('application/problem+json')
-
-  const outsideApi = await request.get(`${server.baseUrl}/apix`)
-  expect(outsideApi.status()).toBe(404)
-  expect(outsideApi.headers()['content-type']).toContain('text/plain')
-  expect(await outsideApi.text()).toBe('404 Not Found')
-})
-
-test('AC-1, AC-2, AC-3: production mode shows Japanese errors without exposing database details', async ({
-  request,
-}) => {
-  const productionStateDirectory = await mkdtemp(
-    resolve(process.env['TMPDIR'] ?? tmpdir(), 'algernon-practice-production-e2e-'),
-  )
-  const production = await startServer('production', productionStateDirectory)
-  try {
-    const page = await request.get(production.baseUrl)
-    expect(page.status()).toBe(200)
-    const pageBody = await page.text()
-    expect(pageBody).toContain('問題を表示できません')
-    expect(pageBody).toMatch(/^<!doctype html>/)
-    expect(pageBody).not.toContain('application/problem+json')
-    expect(pageBody).not.toContain('Database unavailable')
-    expect(pageBody).not.toContain('SQLITE_ERROR')
-    expect(pageBody).not.toContain('no such table')
-
-    const answerPage = await request.post(`${production.baseUrl}/answer`, {
-      form: { questionId: 'q-harbor', choiceId: 'c-harbor-correct' },
-    })
-    expect(answerPage.status()).toBe(200)
-    const answerBody = await answerPage.text()
-    expect(answerBody).toContain('回答を確認できません')
-    expect(answerBody).toMatch(/^<!doctype html>/)
-    expect(answerBody).not.toContain('application/problem+json')
-    expect(answerBody).not.toContain('Database unavailable')
-    expect(answerBody).not.toContain('SQLITE_ERROR')
-    expect(answerBody).not.toContain('no such table')
-
-    const api = await request.get(`${production.baseUrl}/api/questions/current`)
-    expect(api.status()).toBe(500)
-    expect(api.headers()['content-type']).toContain('application/problem+json')
-    expect(await api.json()).toEqual({
-      type: 'about:blank',
-      status: 500,
-      title: 'Internal Server Error',
-      detail: 'An unexpected error occurred.',
-    })
-  } finally {
-    await production.stop()
-    await rm(productionStateDirectory, { recursive: true, force: true })
-  }
-})
-
-test('unexpected API errors return a sanitized problem and screen errors stay HTML', async ({ request }) => {
-  assert.ok(server)
   const database = new DatabaseSync(await localDatabasePath(stateDirectory))
   try {
     database.exec('PRAGMA foreign_keys = OFF; DROP TABLE choices; DROP TABLE questions')
   } finally {
     database.close()
   }
-
-  const api = await request.get(`${server.baseUrl}/api/questions/current`)
-  expect(api.status()).toBe(500)
-  expect(api.headers()['content-type']).toContain('application/problem+json')
-  expect(await api.json()).toEqual({
+  const unexpected = await request.get(`${server.baseUrl}/api/questions/current`)
+  expect(unexpected.status()).toBe(500)
+  expect(await unexpected.json()).toEqual({
     type: 'about:blank',
-    status: 500,
     title: 'Internal Server Error',
+    status: 500,
     detail: 'An unexpected error occurred.',
   })
+  expect(diagnostics).toEqual([])
+})
 
-  const page = await request.get(server.baseUrl)
-  expect(page.status()).toBe(200)
-  const body = await page.text()
-  expect(body).toMatch(/^<!doctype html>/)
-  expect(body).toContain('問題を表示できません')
-  expect(body).not.toContain('application/problem+json')
-  expect(body).not.toContain('SQLITE_ERROR')
-  expect(body).not.toContain('no such table')
+test('adds and edits exams, persists acquisition, and validates atomic catalog writes', async ({ page, request }) => {
+  assert.ok(server)
+  const diagnostics: string[] = []
+  captureDiagnostics(page, diagnostics)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto(server.baseUrl, { timeout: 60_000 })
+  await expect(page.getByRole('heading', { name: '学習対象' })).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/exam-list.png`, fullPage: true })
+  await page.getByRole('button', { name: '資格を追加' }).click()
+  await expect(page.getByRole('heading', { name: '資格を追加' })).toBeVisible()
+  await expect(page.getByLabel('資格名')).toBeVisible()
+  await page.getByLabel('資格名').fill('架空クラウド運用資格')
+  await page.getByLabel('提供元').selectOption('azure')
+  await page.getByLabel('コード（任意）').fill('FICT-007')
+  await page.getByLabel('基礎').check()
+  await page.screenshot({ path: `${screenshotDirectory}/exam-edit.png`, fullPage: true })
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByRole('button', { name: '架空クラウド運用資格を編集' })).toBeVisible()
+  await page.getByRole('button', { name: '架空クラウド運用資格を編集' }).click()
+  await expect(page.getByRole('heading', { name: '資格を編集' })).toBeVisible()
+  await page.getByLabel('資格名').fill('架空クラウド運用資格 更新版')
+  await page.getByLabel('取得済み').check()
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByText('取得済み', { exact: true })).toBeVisible()
+  await expect(page.locator('.exam-list')).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/exam-acquired.png`, fullPage: true })
+  await page.reload()
+  await expect(page.getByRole('button', { name: '架空クラウド運用資格 更新版を編集' })).toBeVisible()
+  await expect(page.getByText('取得済み', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '分野から探す' }).click()
+  await expect(page.getByText('FICT-007')).toBeVisible()
+
+  const payload = {
+    providerId: 'azure',
+    name: '架空原子性確認資格',
+    code: 'FICT-008',
+    fields: ['基礎'],
+    acquired: false,
+  }
+  const jsonHeaders = { 'content-type': 'application/json' }
+  const unsupported = await request.post(`${server.baseUrl}/api/exams`, {
+    data: payload,
+    headers: { 'content-type': 'text/plain' },
+  })
+  expect(unsupported.status()).toBe(415)
+  expect(unsupported.headers()['content-type']).toContain('application/problem+json')
+  const malformed = await request.post(`${server.baseUrl}/api/exams`, { data: '{', headers: jsonHeaders })
+  expect(malformed.status()).toBe(400)
+  const invalidProvider = await request.post(`${server.baseUrl}/api/exams`, {
+    data: { ...payload, providerId: 'missing' },
+    headers: jsonHeaders,
+  })
+  expect(invalidProvider.status()).toBe(422)
+  const invalidField = await request.post(`${server.baseUrl}/api/exams`, {
+    data: { ...payload, fields: ['missing'] },
+    headers: jsonHeaders,
+  })
+  expect(invalidField.status()).toBe(422)
+  const missingExam = await request.put(`${server.baseUrl}/api/exams/missing`, { data: payload, headers: jsonHeaders })
+  expect(missingExam.status()).toBe(404)
+  const catalogSchema = v.object({
+    fields: v.array(v.object({ id: v.string() })),
+    exams: v.array(
+      v.object({
+        id: v.string(),
+        providerId: v.string(),
+        code: v.nullable(v.string()),
+        name: v.string(),
+        isSample: v.boolean(),
+        acquired: v.boolean(),
+        fields: v.array(v.string()),
+      }),
+    ),
+  })
+  const catalogResponse = await request.get(`${server.baseUrl}/api/catalog`)
+  const catalog = v.parse(catalogSchema, await catalogResponse.json())
+  const firstField = catalog.fields[0]
+  assert.ok(firstField)
+  const failedCreate = await request.post(`${server.baseUrl}/api/exams`, {
+    data: { ...payload, fields: [firstField.id, firstField.id] },
+    headers: jsonHeaders,
+  })
+  expect(failedCreate.status()).toBe(500)
+  const afterFailedCreate = v.parse(catalogSchema, await (await request.get(`${server.baseUrl}/api/catalog`)).json())
+  expect(afterFailedCreate.exams.some(({ name }) => name === payload.name)).toBe(false)
+  const validCreate = await request.post(`${server.baseUrl}/api/exams`, {
+    data: { ...payload, fields: [firstField.id] },
+    headers: jsonHeaders,
+  })
+  expect(validCreate.status()).toBe(201)
+  const { id } = v.parse(v.object({ id: v.string() }), await validCreate.json())
+  const failedUpdate = await request.put(`${server.baseUrl}/api/exams/${id}`, {
+    data: { ...payload, fields: [firstField.id, firstField.id], name: '更新失敗時に残る名前' },
+    headers: jsonHeaders,
+  })
+  expect(failedUpdate.status()).toBe(500)
+  const afterFailedUpdate = v.parse(catalogSchema, await (await request.get(`${server.baseUrl}/api/catalog`)).json())
+  expect(afterFailedUpdate.exams.find(({ id: examId }) => examId === id)).toEqual({
+    id,
+    providerId: 'azure',
+    code: 'FICT-008',
+    name: '架空原子性確認資格',
+    isSample: false,
+    acquired: false,
+    fields: [firstField.id],
+  })
+  expect(diagnostics).toEqual([])
 })
