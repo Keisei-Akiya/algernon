@@ -360,6 +360,7 @@ test('adds and edits exams, persists acquisition, and validates atomic catalog w
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByRole('button', { name: 'FICT-007' })).toBeVisible()
   await page.getByRole('button', { name: 'FICT-007' }).click()
+  await expect(page.getByRole('img', { name: '取得済み' })).toHaveCount(0)
   await page.getByRole('button', { name: '編集する' }).click()
   await expect(page.getByRole('heading', { name: '資格を編集' })).toBeVisible()
   await page.getByLabel('資格名').fill('架空クラウド運用資格 更新版')
@@ -367,12 +368,14 @@ test('adds and edits exams, persists acquisition, and validates atomic catalog w
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByRole('button', { name: 'FICT-007' })).toBeVisible()
   await page.getByRole('button', { name: 'FICT-007' }).click()
-  await expect(page.getByText('取得済み', { exact: true })).toBeVisible()
-  await page.screenshot({ path: `${screenshotDirectory}/exam-acquired.png`, fullPage: true })
+  await expect(page.getByRole('img', { name: '取得済み' })).toBeVisible()
+  await expect(page.getByText('取得済み', { exact: true })).toHaveCount(0)
+  await page.screenshot({ path: `${screenshotDirectory}/acquired.png`, fullPage: true })
   await page.reload()
   await expect(page.getByRole('button', { name: 'FICT-007' })).toBeVisible()
   await page.getByRole('button', { name: 'FICT-007' }).click()
-  await expect(page.getByText('取得済み', { exact: true })).toBeVisible()
+  await expect(page.getByRole('img', { name: '取得済み' })).toBeVisible()
+  await expect(page.getByText('取得済み', { exact: true })).toHaveCount(0)
 
   const payload = {
     providerId: 'azure',

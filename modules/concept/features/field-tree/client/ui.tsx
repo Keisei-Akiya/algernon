@@ -161,9 +161,8 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
                   >
                     <span>{exam.code ?? exam.name}</span>
                     <Show when={exam.acquired}>
-                      <span class="acquired-mark">
+                      <span class="acquired-mark" role="img" aria-label="取得済み">
                         <CheckIcon />
-                        取得済み
                       </span>
                     </Show>
                   </button>

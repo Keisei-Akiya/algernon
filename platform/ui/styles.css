@@ -439,6 +439,17 @@ h2 {
   padding: 6px 0;
   text-align: left;
 }
+.acquired-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--solar-green);
+}
+.acquired-mark svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
 .field-exam-actions {
   display: flex;
   flex-wrap: wrap;
