@@ -26,7 +26,7 @@ export const QuizRoute = () => {
       question={question.question()}
       loading={question.loading() || answer.loading()}
       error={answer.error() || question.error()}
-      onBack={() => void navigate({ to: '/map' })}
+      onBack={() => void navigate({ to: '/' })}
       onAnswer={(choiceId, reason) => void submit(choiceId, reason)}
     />
   )

@@ -1,6 +1,6 @@
 # Algernon
 
-Algernon is a smartphone-first certification study app. Its Solid 2 client serves a learning-target list, a D1-backed learning-field tree, a question flow backed by Cloudflare D1, and answer results. The API runs on Cloudflare Workers with Hono and Drizzle.
+Algernon is a smartphone-first certification study app. Its Solid 2 client opens on a D1-backed learning-field tree, where you can add or edit exams and start the sample question flow. The API runs on Cloudflare Workers with Hono and Drizzle.
 
 ## Layout
 
@@ -9,7 +9,7 @@ Algernon is a smartphone-first certification study app. Its Solid 2 client serve
 - `platform/ui` owns reusable UI primitives and the Solarized design tokens; it contains no business logic.
 - `tooling` contains repository checks and local D1 setup.
 
-The app uses the real question API for quiz and results. The field tree and exam list read catalog data from D1 through the catalog API; concept filtering is not connected to the question data. AI grading is not implemented (#36), so results show a pending notice and the learner's submitted reason without inventing a grade.
+The app uses the real question API for quiz and results. The field tree and exam rows read catalog data from D1 through the catalog API; selecting a field includes exams assigned to that field or any descendant. Concept filtering is not connected to question data. AI grading is not implemented (#36), so results show a pending notice and the learner's submitted reason without inventing a grade.
 
 ## Deployment and D1
 
@@ -19,11 +19,11 @@ The fictional practice data is in `modules/practice/database/fictional-seed.sql`
 
 ## Local checks
 
-Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`. `pnpm check` includes unit/property tests and checks test, E2E, and Lean proof placement. Run `pnpm run e2e` to execute feature-local Playwright tests, and `pnpm run verify:formal` to build every module Lean project. Both commands fail when there are no targets. The learning-target and field screens share a left drawer; open Settings from its bottom-right gear to choose Solarized Light or Dark. An unchosen theme follows the operating system, and a selected theme is saved across reloads. Lefthook runs focused checks before commits and the complete check before pushes. Run `pnpm run format` to apply formatting.
+Use the versions pinned in `mise.toml`, then run `pnpm install` and `pnpm check`. `pnpm check` includes unit/property tests and checks test, E2E, and Lean proof placement. Run `pnpm run e2e` to execute feature-local Playwright tests, and `pnpm run verify:formal` to build every module Lean project. Both commands fail when there are no targets. The drawer contains the field tree link and a settings gear. Open Settings to choose Solarized Light or Dark. An unchosen theme follows the operating system, and a selected theme is saved across reloads. Lefthook runs focused checks before commits and the complete check before pushes. Run `pnpm run format` to apply formatting.
 
 ## Catalog data
 
-`GET /api/catalog` reads providers, fields, and exams from D1. Fields include their immediate `parent`; exams include their direct field IDs. `GET /api/catalog?field=<field-id>` returns exams assigned to that field or any descendant, resolved by `field_closure`. `POST /api/exams` creates an exam, and `PUT /api/exams/<id>` updates its provider, name, optional code, selected fields, and acquired status. Both writes require JSON and update D1 in a batch. Exams can be added or edited from the learning-target screen. The catalog seed is a public baseline and initializes every `acquired` value to `0`.
+`GET /api/catalog` reads providers, fields, and exams from D1. Fields include their immediate `parent`; exams include their direct field IDs. `GET /api/catalog?field=<field-id>` returns exams assigned to that field or any descendant, resolved by `field_closure`. `POST /api/exams` creates an exam, and `PUT /api/exams/<id>` updates its provider, name, optional code, selected fields, and acquired status. The field tree lets you add an exam with the selected field prechecked or edit an exam from its expanded row. The catalog seed is a public baseline and initializes every `acquired` value to `0`.
 
 ## Deliberately omitted
 

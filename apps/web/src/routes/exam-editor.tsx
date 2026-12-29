@@ -7,6 +7,7 @@ export const ExamEditorRoute = () => {
   return (
     <ExamEditor
       examId={params().examId}
+      initialField={sessionStorage.getItem('algernon-selected-field') ?? undefined}
       onBack={() => void navigate({ to: '/' })}
       onSaved={() => void navigate({ to: '/' })}
     />
@@ -15,5 +16,11 @@ export const ExamEditorRoute = () => {
 
 export const NewExamRoute = () => {
   const navigate = useNavigate()
-  return <ExamEditor onBack={() => void navigate({ to: '/' })} onSaved={() => void navigate({ to: '/' })} />
+  return (
+    <ExamEditor
+      initialField={sessionStorage.getItem('algernon-selected-field') ?? undefined}
+      onBack={() => void navigate({ to: '/' })}
+      onSaved={() => void navigate({ to: '/' })}
+    />
+  )
 }

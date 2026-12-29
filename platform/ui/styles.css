@@ -439,8 +439,43 @@ h2 {
   padding: 7px 0;
   margin: 0;
 }
+.field-exam-toggle {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  padding: 6px 0;
+  text-align: left;
+}
+.field-exam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 8px;
+}
+.field-exam-actions button {
+  min-height: 40px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--accent);
+  padding: 6px 10px;
+}
+.field-exam-actions .notice {
+  flex-basis: 100%;
+  margin: 0;
+}
 .field-exams p {
   color: var(--muted);
+}
+.field-exams .exam-add {
+  margin-top: 12px;
 }
 .field-screen .notice {
   margin-top: 9px;
