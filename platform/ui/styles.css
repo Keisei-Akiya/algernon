@@ -307,11 +307,6 @@ h2 {
   color: var(--accent);
   margin: -8px 0 8px;
 }
-.map-sample-note {
-  color: var(--muted);
-  font-size: 13px;
-  margin: -3px 0 12px;
-}
 .field-browse {
   min-height: 44px;
   margin: 0 0 14px;
