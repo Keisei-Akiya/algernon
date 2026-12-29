@@ -9,7 +9,7 @@ Algernon is a smartphone-first certification study app. Its Solid 2 client opens
 - `platform/ui` owns reusable UI primitives and the Solarized design tokens; it contains no business logic.
 - `tooling` contains repository checks and local D1 setup.
 
-The app uses the real question API for quiz and results. The field tree and exam rows read catalog data from D1 through the catalog API; selecting a field includes exams assigned to that field or any descendant. Concept filtering is not connected to question data. AI grading is not implemented (#36), so results show a pending notice and the learner's submitted reason without inventing a grade.
+The field tree and exam rows read catalog data from D1 through the catalog API; selecting a field includes exams assigned to that field or any descendant. The quiz accepts a choice and reason. Results show the submitted reason and answer explanation.
 
 ## Deployment and D1
 

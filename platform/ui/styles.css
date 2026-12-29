@@ -261,14 +261,6 @@ h2 {
   font-weight: 600;
   line-height: 1.35;
 }
-.exam-provider,
-.exam-state {
-  color: var(--muted);
-  font-size: 12px;
-}
-.exam-state {
-  flex: 0 0 auto;
-}
 .sample-open {
   min-height: 44px;
   flex: 0 0 auto;
@@ -462,18 +454,11 @@ h2 {
   color: var(--accent);
   padding: 6px 10px;
 }
-.field-exam-actions .notice {
-  flex-basis: 100%;
-  margin: 0;
-}
 .field-exams p {
   color: var(--muted);
 }
 .field-exams .exam-add {
   margin-top: 12px;
-}
-.field-screen .notice {
-  margin-top: 9px;
 }
 .grading-card,
 .explanation {
@@ -515,17 +500,6 @@ h2 {
 .secondary-button {
   border: 1px solid var(--border-soft);
   background: transparent;
-}
-.notice {
-  color: var(--muted);
-  font-size: 11px;
-  text-align: center;
-  margin: 10px 0;
-}
-.question-count {
-  color: var(--muted);
-  font-size: 12px;
-  margin: 24px 0 6px;
 }
 .screen h1.question-title {
   font-size: 24px;
@@ -631,10 +605,6 @@ textarea::placeholder {
   color: var(--muted);
   font-size: 12px;
   margin: 0;
-}
-.grading-card strong {
-  display: block;
-  margin: 3px 0 13px;
 }
 .grading-card blockquote {
   border-left: 2px solid var(--accent);

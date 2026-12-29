@@ -31,7 +31,6 @@ export const Quiz = (props: QuizProps): JSX.Element => {
         >
           {(question) => (
             <>
-              <p class="question-count">問題 1</p>
               <h1 class="question-title">{question().prompt}</h1>
               <fieldset class="choices">
                 <legend>回答を選択</legend>
@@ -59,7 +58,6 @@ export const Quiz = (props: QuizProps): JSX.Element => {
                 rows="4"
                 value={reason()}
                 onInput={(event) => setReason(event.currentTarget.value)}
-                placeholder="考えたことを書いてみましょう"
               />
               <Button disabled={!choiceId() || !reason().trim()} onClick={() => props.onAnswer(choiceId(), reason())}>
                 回答する <ChevronRightIcon />

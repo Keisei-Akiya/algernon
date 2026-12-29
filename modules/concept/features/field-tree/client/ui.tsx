@@ -169,7 +169,7 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
                   </button>
                   <Show when={expandedExam() === exam.id}>
                     <div class="field-exam-actions">
-                      <Show when={exam.isSample} fallback={<span class="exam-state">準備中</span>}>
+                      <Show when={exam.isSample}>
                         <button type="button" onClick={props.onSolve}>
                           問題を解く
                         </button>
@@ -177,9 +177,6 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
                       <button type="button" onClick={() => props.onEdit(exam.id, selected())}>
                         編集する
                       </button>
-                      <Show when={exam.isSample}>
-                        <p class="notice">問題は架空の内容で、資格や分野では絞り込まれません。</p>
-                      </Show>
                     </div>
                   </Show>
                 </li>
