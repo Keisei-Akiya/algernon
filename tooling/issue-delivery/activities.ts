@@ -5,6 +5,9 @@ import { repository } from '#tooling/issue-delivery/model.ts'
 
 const run = promisify(execFile)
 
+export const withoutGitEnvironment = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+
 export type PullRequestHead = { state: string; headRefName: string; headRefOid: string }
 
 const isPullRequestHead = (value: unknown): value is PullRequestHead =>
@@ -26,7 +29,7 @@ const worktreeOf = (porcelain: string, branch: string): string | undefined =>
 
 export const removeMergedBranch = async (directory: string, pr: PullRequestHead, sha: string): Promise<string> => {
   const git = async (...args: ReadonlyArray<string>): Promise<string> =>
-    (await run('git', [...args], { cwd: directory })).stdout.trim()
+    (await run('git', [...args], { cwd: directory, env: withoutGitEnvironment() })).stdout.trim()
   const branch = pr.headRefName
   if (pr.state !== 'MERGED' || pr.headRefOid !== sha) return `kept ${branch}: PR is not merged at ${sha}`
   if (branch === 'main') return 'kept main: protected branch'

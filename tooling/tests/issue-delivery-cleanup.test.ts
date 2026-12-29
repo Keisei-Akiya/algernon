@@ -3,13 +3,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { removeMergedBranch } from '#tooling/issue-delivery/activities.ts'
+import { removeMergedBranch, withoutGitEnvironment } from '#tooling/issue-delivery/activities.ts'
 
 const run = promisify(execFile)
 const git = async (cwd: string, ...args: ReadonlyArray<string>): Promise<string> =>
   (
     await run('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.hooksPath=', ...args], {
       cwd,
+      env: withoutGitEnvironment(),
     })
   ).stdout.trim()
 
@@ -25,7 +26,7 @@ describe('merged branch cleanup', () => {
     root = await mkdtemp(join(process.env['TMPDIR'] ?? '/tmp', 'branch-cleanup-'))
     main = join(root, 'main')
     worktree = join(root, 'feature')
-    await run('git', ['init', '-q', '-b', 'main', main])
+    await git(root, 'init', '-q', '-b', 'main', main)
     await git(main, 'commit', '-q', '--allow-empty', '-m', 'init')
     await git(main, 'worktree', 'add', '-q', '-b', 'feat/x', worktree)
     await git(worktree, 'commit', '-q', '--allow-empty', '-m', 'feature')
