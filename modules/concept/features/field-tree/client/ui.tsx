@@ -1,10 +1,15 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, For, Show } from 'solid-js'
-import { Button } from '#platform/ui/button.tsx'
-import { CheckIcon, ChevronLeftIcon } from '#platform/ui/icons.tsx'
+import { CheckIcon } from '#platform/ui/icons.tsx'
 import { loadCatalog, type Catalog } from '#modules/concept/catalog.ts'
 
-export type FieldTreeProps = { onAll: () => void; onBack: () => void }
+export type FieldTreeProps = {
+  hasLastPosition: boolean
+  onAdd: (fieldId: string) => void
+  onEdit: (examId: string, fieldId: string) => void
+  onResume: () => void
+  onSolve: () => void
+}
 type FieldBranchProps = {
   fieldId: string
   level: number
@@ -49,7 +54,8 @@ const FieldBranch = (props: FieldBranchProps): JSX.Element => {
 }
 
 export const FieldTree = (props: FieldTreeProps): JSX.Element => {
-  const [selected, setSelected] = createSignal('基礎')
+  const [selected, setSelected] = createSignal(sessionStorage.getItem('algernon-selected-field') ?? '基礎')
+  const [expandedExam, setExpandedExam] = createSignal<string>()
   const [catalog, setCatalog] = createSignal<Catalog>()
   const [loading, setLoading] = createSignal(true)
   const [error, setError] = createSignal(false)
@@ -77,6 +83,11 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
   )
   const fields = () => catalog()?.fields ?? []
   const selectedField = () => fields().find((field) => field.id === selected())
+  const selectField = (fieldId: string) => {
+    sessionStorage.setItem('algernon-selected-field', fieldId)
+    setSelected(fieldId)
+    setExpandedExam(undefined)
+  }
   createEffect(
     () => [loading(), catalog(), selected()],
     ([isLoading, currentCatalog]) => {
@@ -103,11 +114,12 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
   )
   return (
     <main class="screen field-screen">
-      <button class="text-button" type="button" onClick={props.onBack}>
-        <ChevronLeftIcon /> 学習対象
-      </button>
+      <Show when={props.hasLastPosition}>
+        <button class="resume" type="button" onClick={props.onResume}>
+          前回の続きから
+        </button>
+      </Show>
       <h1>学習分野</h1>
-      <p class="map-sample-note">AZ-900 の見本</p>
       <Show when={loading()}>
         <p role="status">分野を読み込んでいます。</p>
       </Show>
@@ -127,7 +139,7 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
                       level={1}
                       fields={fields}
                       selected={selected}
-                      setSelected={setSelected}
+                      setSelected={selectField}
                     />
                   )}
                 </For>
@@ -140,14 +152,29 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
           <ul>
             <For each={catalog()?.exams ?? []}>
               {(exam) => (
-                <li>
-                  {exam.code ?? exam.name}
-                  <Show when={exam.acquired}>
-                    {' '}
-                    <span class="acquired-mark">
-                      <CheckIcon />
-                      取得済み
-                    </span>
+                <li class="field-exam">
+                  <button
+                    class="field-exam-toggle"
+                    type="button"
+                    aria-expanded={expandedExam() === exam.id ? 'true' : 'false'}
+                    onClick={() => setExpandedExam(expandedExam() === exam.id ? undefined : exam.id)}
+                  >
+                    <span>{exam.code ?? exam.name}</span>
+                    <Show when={exam.acquired}>
+                      <span class="acquired-mark" role="img" aria-label="取得済み">
+                        <CheckIcon />
+                      </span>
+                    </Show>
+                  </button>
+                  <Show when={expandedExam() === exam.id}>
+                    <div class="field-exam-actions">
+                      <button type="button" onClick={props.onSolve}>
+                        問題を解く
+                      </button>
+                      <button type="button" onClick={() => props.onEdit(exam.id, selected())}>
+                        編集する
+                      </button>
+                    </div>
                   </Show>
                 </li>
               )}
@@ -156,10 +183,11 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
           <Show when={catalog()?.exams.length === 0}>
             <p>この分野に該当する資格はありません。</p>
           </Show>
+          <button class="primary-button exam-add" type="button" onClick={() => props.onAdd(selected())}>
+            資格を追加
+          </button>
         </section>
       </Show>
-      <Button onClick={props.onAll}>全体から解く</Button>
-      <p class="notice">問題は架空の内容で、資格や分野では絞り込まれません。</p>
     </main>
   )
 }

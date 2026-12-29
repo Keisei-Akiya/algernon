@@ -5,7 +5,12 @@ import { Input } from '#platform/ui/input.tsx'
 import { loadCatalog, type Catalog } from '#modules/concept/client.ts'
 import { saveExam } from '#modules/exam/features/edit-exam/client/store.ts'
 
-export type ExamEditorProps = { examId?: string; onBack: () => void; onSaved: () => void }
+export type ExamEditorProps = {
+  examId?: string
+  initialField?: string | undefined
+  onBack: () => void
+  onSaved: () => void
+}
 
 export const ExamEditor = (props: ExamEditorProps): JSX.Element => {
   const [catalog, setCatalog] = createSignal<Catalog>()
@@ -31,7 +36,10 @@ export const ExamEditor = (props: ExamEditorProps): JSX.Element => {
             setCode(exam.code ?? '')
             setFields(exam.fields)
             setAcquired(exam.acquired)
-          } else setProviderId(data.providers[0]?.id ?? '')
+          } else {
+            setProviderId(data.providers[0]?.id ?? '')
+            setFields(props.initialField ? [props.initialField] : [])
+          }
         })
         .catch(() => setError('資格情報を読み込めませんでした。'))
         .finally(() => setLoading(false))

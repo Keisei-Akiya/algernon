@@ -98,16 +98,8 @@ const RootView = () => {
         <div class="drawer-links">
           <Link
             to="/"
-            class={`drawer-link${location().pathname === '/' ? ' current' : ''}`}
-            aria-current={location().pathname === '/' ? 'page' : undefined}
-            onClick={close}
-          >
-            学習対象
-          </Link>
-          <Link
-            to="/map"
-            class={`drawer-link${location().pathname === '/map' ? ' current' : ''}`}
-            aria-current={location().pathname === '/map' ? 'page' : undefined}
+            class={`drawer-link${location().pathname === '/' || location().pathname === '/map' ? ' current' : ''}`}
+            aria-current={location().pathname === '/' || location().pathname === '/map' ? 'page' : undefined}
             onClick={close}
           >
             分野

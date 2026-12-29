@@ -26,7 +26,7 @@ export const ResultRoute = () => {
           correctChoice={correctLabel()}
           grading={<GradeReason reason={answer.reason()} />}
           explanation={outcome().explanation}
-          onMap={() => void navigate({ to: '/map' })}
+          onMap={() => void navigate({ to: '/' })}
           onNext={() => void next()}
         />
       )}

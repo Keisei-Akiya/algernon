@@ -261,14 +261,6 @@ h2 {
   font-weight: 600;
   line-height: 1.35;
 }
-.exam-provider,
-.exam-state {
-  color: var(--muted);
-  font-size: 12px;
-}
-.exam-state {
-  flex: 0 0 auto;
-}
 .sample-open {
   min-height: 44px;
   flex: 0 0 auto;
@@ -306,11 +298,6 @@ h2 {
   background: transparent;
   color: var(--accent);
   margin: -8px 0 8px;
-}
-.map-sample-note {
-  color: var(--muted);
-  font-size: 13px;
-  margin: -3px 0 12px;
 }
 .field-browse {
   min-height: 44px;
@@ -439,11 +426,50 @@ h2 {
   padding: 7px 0;
   margin: 0;
 }
+.field-exam-toggle {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  padding: 6px 0;
+  text-align: left;
+}
+.acquired-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--solar-green);
+}
+.acquired-mark svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
+.field-exam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 8px;
+}
+.field-exam-actions button {
+  min-height: 40px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--accent);
+  padding: 6px 10px;
+}
 .field-exams p {
   color: var(--muted);
 }
-.field-screen .notice {
-  margin-top: 9px;
+.field-exams .exam-add {
+  margin-top: 12px;
 }
 .grading-card,
 .explanation {
@@ -485,17 +511,6 @@ h2 {
 .secondary-button {
   border: 1px solid var(--border-soft);
   background: transparent;
-}
-.notice {
-  color: var(--muted);
-  font-size: 11px;
-  text-align: center;
-  margin: 10px 0;
-}
-.question-count {
-  color: var(--muted);
-  font-size: 12px;
-  margin: 24px 0 6px;
 }
 .screen h1.question-title {
   font-size: 24px;
@@ -601,10 +616,6 @@ textarea::placeholder {
   color: var(--muted);
   font-size: 12px;
   margin: 0;
-}
-.grading-card strong {
-  display: block;
-  margin: 3px 0 13px;
 }
 .grading-card blockquote {
   border-left: 2px solid var(--accent);
