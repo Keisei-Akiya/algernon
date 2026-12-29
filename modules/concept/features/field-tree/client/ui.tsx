@@ -120,7 +120,6 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
         </button>
       </Show>
       <h1>学習分野</h1>
-      <p class="map-sample-note">AZ-900 の見本</p>
       <Show when={loading()}>
         <p role="status">分野を読み込んでいます。</p>
       </Show>
