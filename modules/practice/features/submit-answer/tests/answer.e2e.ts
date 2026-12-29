@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { test, expect } from 'playwright/test'
+import { test, expect, type Page } from 'playwright/test'
 import * as v from 'valibot'
 
 import { localDatabasePath, seedLocalDatabase } from '#tooling/practice-local-d1.ts'
@@ -74,6 +74,16 @@ const startServer = async (): Promise<{ baseUrl: string; stop: () => Promise<voi
   return { baseUrl, stop }
 }
 
+const captureDiagnostics = (page: Page, diagnostics: string[]) => {
+  page.on('pageerror', (error) => diagnostics.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() === 'warning' || message.type() === 'error') {
+      const { url, lineNumber, columnNumber } = message.location()
+      diagnostics.push(`${message.type()}: ${message.text()} (${url}:${lineNumber}:${columnNumber})`)
+    }
+  })
+}
+
 let server: Awaited<ReturnType<typeof startServer>> | undefined
 
 test.beforeAll(async () => {
@@ -100,8 +110,8 @@ test('list → concept map → real quiz → correct and incorrect results → n
       sessionStorage.setItem('theme-test-init', 'done')
     }
   })
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
+  const diagnostics: string[] = []
+  captureDiagnostics(page, diagnostics)
   await page.goto(server.baseUrl)
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('heading', { name: '学習対象' })).toBeVisible()
@@ -246,6 +256,7 @@ test('list → concept map → real quiz → correct and incorrect results → n
   await page.reload()
   await expect(page.getByRole('heading', { name: '架空の港に停泊する船は？' })).toBeVisible()
   const resultDeepLink = await page.context().newPage()
+  captureDiagnostics(resultDeepLink, diagnostics)
   await resultDeepLink.goto(`${server.baseUrl}/result`)
   await expect(resultDeepLink).toHaveURL(/\/quiz$/)
   await expect(resultDeepLink.getByRole('heading', { name: '架空の港に停泊する船は？' })).toBeVisible()
@@ -327,11 +338,13 @@ test('list → concept map → real quiz → correct and incorrect results → n
     status: 500,
     detail: 'An unexpected error occurred.',
   })
-  expect(errors).toEqual([])
+  expect(diagnostics).toEqual([])
 })
 
 test('adds and edits exams, persists acquisition, and validates atomic catalog writes', async ({ page, request }) => {
   assert.ok(server)
+  const diagnostics: string[] = []
+  captureDiagnostics(page, diagnostics)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto(server.baseUrl, { timeout: 60_000 })
@@ -435,4 +448,5 @@ test('adds and edits exams, persists acquisition, and validates atomic catalog w
     acquired: false,
     fields: [firstField.id],
   })
+  expect(diagnostics).toEqual([])
 })

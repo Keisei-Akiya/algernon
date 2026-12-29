@@ -1,10 +1,52 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
+import { createEffect, createSignal, For, Show } from 'solid-js'
 import { Button } from '#platform/ui/button.tsx'
 import { CheckIcon, ChevronLeftIcon } from '#platform/ui/icons.tsx'
 import { loadCatalog, type Catalog } from '#modules/concept/catalog.ts'
 
 export type FieldTreeProps = { onAll: () => void; onBack: () => void }
+type FieldBranchProps = {
+  fieldId: string
+  level: number
+  fields: () => Catalog['fields']
+  selected: () => string
+  setSelected: (field: string) => void
+}
+
+const FieldBranch = (props: FieldBranchProps): JSX.Element => {
+  const field = () => props.fields().find((item) => item.id === props.fieldId)!
+  const children = () => props.fields().filter((item) => item.parent === props.fieldId)
+  return (
+    <li role="none">
+      <button
+        type="button"
+        role="treeitem"
+        class="field-item"
+        aria-selected={props.selected() === props.fieldId ? 'true' : 'false'}
+        aria-pressed={props.selected() === props.fieldId ? 'true' : 'false'}
+        aria-level={props.level}
+        onClick={() => props.setSelected(props.fieldId)}
+      >
+        {field().name}
+      </button>
+      <Show when={children().length > 0}>
+        <ul role="group">
+          <For each={children()} keyed={(child) => child.id}>
+            {(child) => (
+              <FieldBranch
+                fieldId={child().id}
+                level={props.level + 1}
+                fields={props.fields}
+                selected={props.selected}
+                setSelected={props.setSelected}
+              />
+            )}
+          </For>
+        </ul>
+      </Show>
+    </li>
+  )
+}
 
 export const FieldTree = (props: FieldTreeProps): JSX.Element => {
   const [selected, setSelected] = createSignal('基礎')
@@ -28,13 +70,12 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
         .finally(() => {
           if (current === request) setLoading(false)
         })
-      onCleanup(() => {
+      return () => {
         request += 1
-      })
+      }
     },
   )
   const fields = () => catalog()?.fields ?? []
-  const childrenOf = (parent: string) => fields().filter((field) => field.parent === parent)
   const selectedField = () => fields().find((field) => field.id === selected())
   createEffect(
     () => [loading(), catalog(), selected()],
@@ -60,30 +101,6 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
       }
     },
   )
-  const renderField = (fieldId: string, level: number): JSX.Element => {
-    const field = fields().find((item) => item.id === fieldId)!
-    const children = childrenOf(field.id)
-    return (
-      <li role="none">
-        <button
-          type="button"
-          role="treeitem"
-          class="field-item"
-          aria-selected={selected() === field.id ? 'true' : 'false'}
-          aria-pressed={selected() === field.id ? 'true' : 'false'}
-          aria-level={level}
-          onClick={() => setSelected(field.id)}
-        >
-          {field.name}
-        </button>
-        <Show when={children.length > 0}>
-          <ul role="group">
-            <For each={children}>{(child) => renderField(child.id, level + 1)}</For>
-          </ul>
-        </Show>
-      </li>
-    )
-  }
   return (
     <main class="screen field-screen">
       <button class="text-button" type="button" onClick={props.onBack}>
@@ -103,7 +120,17 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
             <li class="field-tree-root" role="none">
               <span class="field-root-label">分野</span>
               <ul role="group">
-                <For each={fields().filter((field) => !field.parent)}>{(field) => renderField(field.id, 1)}</For>
+                <For each={fields().filter((field) => !field.parent)} keyed={(field) => field.id}>
+                  {(field) => (
+                    <FieldBranch
+                      fieldId={field().id}
+                      level={1}
+                      fields={fields}
+                      selected={selected}
+                      setSelected={setSelected}
+                    />
+                  )}
+                </For>
               </ul>
             </li>
           </ul>
