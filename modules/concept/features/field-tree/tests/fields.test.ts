@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { buildFieldClosure } from '#modules/concept/database/field-closure.ts'
 
 const migrationDirectory = new URL('../../../../../modules/practice/database/migrations/', import.meta.url)
-const migrations = ['0000_init.sql', '0001_catalog.sql', '0002_business_field.sql'].map((name) =>
-  readFileSync(new URL(name, migrationDirectory), 'utf8'),
+const migrations = ['0000_init.sql', '0001_catalog.sql', '0002_business_field.sql', '0003_architecture_devops.sql'].map(
+  (name) => readFileSync(new URL(name, migrationDirectory), 'utf8'),
 )
 const links = [
   { id: '情報技術' },
@@ -16,6 +16,8 @@ const links = [
   { id: '金融', parent: 'ビジネス' },
   { id: '基礎', parent: '情報技術' },
   { id: '開発', parent: '情報技術' },
+  { id: 'アーキテクチャ', parent: '情報技術' },
+  { id: 'DevOps', parent: '開発' },
   { id: 'インフラ', parent: '情報技術' },
   { id: 'データ・AI', parent: '情報技術' },
   { id: 'セキュリティ', parent: '情報技術' },
@@ -23,6 +25,8 @@ const links = [
   { id: '機械学習', parent: 'データ・AI' },
   { id: 'アクセス管理', parent: 'セキュリティ' },
 ]
+
+const key = (row: object) => JSON.stringify(row, ['ancestorId', 'descendantId', 'depth'])
 
 describe('field closure and seeded catalog', () => {
   it('builds self, parent, and ancestor rows and rejects cycles', () => {
@@ -50,20 +54,20 @@ describe('field closure and seeded catalog', () => {
         for (const statement of migration.split('--> statement-breakpoint').map((part) => part.trim()))
           if (statement) db.exec(statement)
       const actual = db
-        .prepare(
-          'SELECT ancestor_id AS ancestorId, descendant_id AS descendantId, depth FROM field_closure ORDER BY descendant_id, depth DESC, ancestor_id',
-        )
+        .prepare('SELECT ancestor_id AS ancestorId, descendant_id AS descendantId, depth FROM field_closure')
         .all()
-        .map((row) => ({ ...row }))
-      const expected = buildFieldClosure(links).toSorted(
-        (a, b) =>
-          a.descendantId.localeCompare(b.descendantId) || b.depth - a.depth || a.ancestorId.localeCompare(b.ancestorId),
-      )
-      assert.deepEqual(actual, expected)
+        .map((row) => key(row))
+      assert.deepEqual(actual.toSorted(), buildFieldClosure(links).map(key).toSorted())
       expect(db.prepare('SELECT COUNT(*) AS count FROM providers').get()).toEqual({ count: 8 })
-      expect(db.prepare('SELECT COUNT(*) AS count FROM fields').get()).toEqual({ count: 13 })
-      expect(db.prepare('SELECT COUNT(*) AS count FROM exams').get()).toEqual({ count: 22 })
+      expect(db.prepare('SELECT COUNT(*) AS count FROM fields').get()).toEqual({ count: 15 })
+      expect(db.prepare('SELECT COUNT(*) AS count FROM exams').get()).toEqual({ count: 24 })
       expect(db.prepare('SELECT COUNT(*) AS count FROM exams WHERE acquired <> 0').get()).toEqual({ count: 0 })
+      expect(
+        db
+          .prepare("SELECT field_id FROM exam_fields WHERE exam_id = 'gh-200'")
+          .all()
+          .map((row) => ({ ...row })),
+      ).toEqual([{ field_id: 'DevOps' }])
       expect(db.prepare("SELECT is_sample FROM exams WHERE id = 'az-900'").get()).toEqual({ is_sample: 1 })
       expect(db.prepare("SELECT COUNT(*) AS count FROM exam_fields WHERE exam_id = 'ai-200'").get()).toEqual({
         count: 2,
