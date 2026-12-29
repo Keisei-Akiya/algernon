@@ -308,6 +308,7 @@ const workerFor = (env: TestWorkflowEnvironment) =>
     taskQueue,
     workflowsPath: new URL('../issue-delivery/workflow.ts', import.meta.url).pathname,
     maxConcurrentWorkflowTaskExecutions: 2,
+    activities: { cleanupLocalBranch: async (number: number, sha: string) => `removed for #${number} at ${sha}` },
   })
 const envHandle = (env: TestWorkflowEnvironment, id: string) => env.client.workflow.getHandle(id)
 const submit = async (handle: ReturnType<typeof envHandle>, event: Event): Promise<void> => {
@@ -475,6 +476,7 @@ describe('Temporal issue delivery workflow', () => {
         args: [issue],
       }),
     ).rejects.toThrow()
+    expect((await handle.result()).cleanup).toBe(`removed for #81 at ${sha2}`)
     resumedWorker.shutdown()
     await resumedRun
   }, 60_000)

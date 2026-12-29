@@ -37,4 +37,4 @@ Start `pnpm issue:delivery:server`, then `pnpm issue:delivery:worker`. Use `pnpm
 
 ![Issue delivery の進行](docs/issue-delivery.svg)
 
-GitHub is read-only here; the operator performs all writes. Set `TEMPORAL_ADDRESS` to override `localhost:7233`. Run the real Temporal E2E suite with `pnpm issue:delivery:e2e`.
+GitHub is read-only here; the operator performs all writes. After `final-checked`, the Worker removes the merged PR's local branch and its worktree, and records the outcome in `cleanup`. It keeps them when the local head differs from the merged head or the worktree has uncommitted files. Run the Worker from the main checkout. Set `TEMPORAL_ADDRESS` to override `localhost:7233`. Run the real Temporal E2E suite with `pnpm issue:delivery:e2e`.

@@ -52,6 +52,7 @@ export type DeliveryState = {
   pr?: { number: number; sha: string }
   review?: Decision
   mergeSha?: string
+  cleanup?: string
   lastEvent?: string
 }
 
