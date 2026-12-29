@@ -231,7 +231,17 @@ test('field tree → exam actions → quiz → results → resume', async ({ pag
   await page.getByRole('treeitem', { name: '基礎' }).click()
   await page.getByRole('button', { name: 'Cloud Practitioner' }).click()
   await expect(page.getByRole('button', { name: 'Cloud Practitioner' })).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByRole('button', { name: '問題を解く' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '問題を解く' })).toBeVisible()
+  const catalogResponse = await request.get(`${server.baseUrl}/api/catalog`)
+  const catalog = await catalogResponse.json()
+  expect(catalog.exams.find((exam: { name: string }) => exam.name === 'Cloud Practitioner')).toMatchObject({
+    isSample: false,
+  })
+  await page.getByRole('button', { name: '問題を解く' }).click()
+  await expect(page.getByRole('heading', { name: '架空の港に停泊する船は？' })).toBeVisible()
+  await page.getByRole('button', { name: 'メニューを開く' }).click()
+  await page.getByRole('link', { name: '分野' }).click()
+  await page.getByRole('treeitem', { name: '基礎' }).click()
   await page.getByRole('button', { name: 'AZ-900' }).click()
   await expect(page.getByRole('button', { name: 'Cloud Practitioner' })).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('button', { name: 'AZ-900' })).toHaveAttribute('aria-expanded', 'true')
