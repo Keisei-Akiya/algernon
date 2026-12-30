@@ -950,56 +950,74 @@ textarea::placeholder {
 }
 .curriculum-tree-list {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  justify-content: center;
+  position: relative;
   width: max-content;
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 24px 0 0;
 }
-.curriculum-tree-root > li > .curriculum-branch > .curriculum-tree-list {
-  gap: 10px;
+.curriculum-tree-root {
+  flex-direction: column;
+  align-items: center;
+  padding-top: 0;
 }
 .curriculum-tree-node {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
   position: relative;
+  padding: 24px 8px 0;
+}
+.curriculum-tree-root > .curriculum-tree-node {
+  padding-top: 0;
+}
+.curriculum-tree-root > .curriculum-tree-node::before,
+.curriculum-tree-root > .curriculum-tree-node::after {
+  display: none;
 }
 .curriculum-branch {
-  display: grid;
-  grid-template-columns: 108px 18px max-content;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: max-content;
   position: relative;
 }
-.curriculum-branch > .curriculum-tree-list {
-  grid-column: 3;
-  position: relative;
-}
-.curriculum-branch:has(> .curriculum-tree-list)::after {
+.curriculum-branch > .curriculum-tree-list::before {
   content: '';
   position: absolute;
-  left: 108px;
-  top: 23px;
-  width: 9px;
-  border-top: 1px solid var(--muted);
+  top: 0;
+  left: calc(50% + var(--curriculum-stem-shift, 0px));
+  height: 24px;
+  border-left: 1.5px solid var(--border-soft);
 }
 .curriculum-tree-list > .curriculum-tree-node::before {
   content: '';
   position: absolute;
-  left: -9px;
-  top: 23px;
-  width: 9px;
-  border-top: 1px solid var(--muted);
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top: 1.5px solid var(--border-soft);
 }
-.curriculum-tree-list > .curriculum-tree-node:not(:last-child)::after {
+.curriculum-tree-list > .curriculum-tree-node::after {
   content: '';
   position: absolute;
-  left: -9px;
-  top: 23px;
-  height: calc(100% + 9px);
-  border-left: 1px solid var(--muted);
+  top: 0;
+  left: 50%;
+  height: 24px;
+  border-left: 1.5px solid var(--border-soft);
+}
+.curriculum-tree-list > .curriculum-tree-node:first-child::before {
+  left: 50%;
+}
+.curriculum-tree-list > .curriculum-tree-node:last-child::before {
+  right: 50%;
+}
+.curriculum-tree-list > .curriculum-tree-node:only-child::before {
+  display: none;
 }
 .curriculum-box {
-  grid-column: 1;
   display: flex;
   align-items: center;
   box-sizing: border-box;

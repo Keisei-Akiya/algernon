@@ -12,7 +12,7 @@ const TreeNode = (props: {
   selected: () => string | undefined
   select: (id: string) => void
   expanded: () => ReadonlySet<string>
-  toggle: (id: string, button: HTMLButtonElement) => void
+  toggle: (id: string) => void
 }): JSX.Element => {
   const expandable = props.node.children.length > 0
   const isExpanded = () => props.expanded().has(props.node.id)
@@ -26,13 +26,14 @@ const TreeNode = (props: {
           <button
             class={`curriculum-box${props.node.associations.length > 0 ? ' curriculum-associated' : ''}`}
             type="button"
+            data-curriculum-id={props.node.id}
             aria-pressed={
               props.node.associations.length > 0 ? (props.selected() === props.node.id ? 'true' : 'false') : undefined
             }
             aria-expanded={expandable ? (isExpanded() ? 'true' : 'false') : undefined}
-            onClick={(event) => {
+            onClick={() => {
               if (props.node.associations.length > 0) props.select(props.node.id)
-              if (expandable) props.toggle(props.node.id, event.currentTarget)
+              if (expandable) props.toggle(props.node.id)
             }}
           >
             <span>{props.node.label}</span>
@@ -68,26 +69,13 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
   const [error, setError] = createSignal(false)
   const [selected, setSelected] = createSignal<string>()
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set())
-  const toggle = (id: string, button: HTMLButtonElement) => {
-    const willExpand = !expanded().has(id)
+  const toggle = (id: string) => {
     setExpanded((current) => {
       const next = new Set(current)
-      if (willExpand) next.add(id)
-      else next.delete(id)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
       return next
     })
-    if (willExpand) {
-      requestAnimationFrame(() => {
-        const scroll = button.closest('.curriculum-scroll')
-        const children = button.parentElement?.querySelector(':scope > .curriculum-tree-list')
-        if (scroll instanceof HTMLElement && children instanceof HTMLElement) {
-          scroll.scrollLeft += Math.max(
-            0,
-            children.getBoundingClientRect().right - scroll.getBoundingClientRect().right,
-          )
-        }
-      })
-    }
   }
   createEffect(
     () => props.examId,
@@ -105,6 +93,52 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
     const curriculum = data()
     return curriculum ? buildCurriculumTree(props.examName, curriculum.items, curriculum.associations) : undefined
   })
+  createEffect(
+    () => [tree(), expanded()] as const,
+    ([currentTree, currentExpanded]) => {
+      if (!currentTree) return
+      requestAnimationFrame(() => {
+        const scroll = document.querySelector<HTMLElement>('.curriculum-scroll[aria-label]')
+        if (!scroll) return
+        const lists = [
+          ...scroll.querySelectorAll<HTMLElement>('.curriculum-branch > .curriculum-tree-list'),
+        ].toReversed()
+        for (const list of lists) {
+          const branch = list.parentElement
+          const box = branch?.querySelector<HTMLElement>(':scope > .curriculum-box')
+          const first = list.firstElementChild?.querySelector<HTMLElement>(
+            ':scope > .curriculum-branch > .curriculum-box',
+          )
+          const last = list.lastElementChild?.querySelector<HTMLElement>(
+            ':scope > .curriculum-branch > .curriculum-box',
+          )
+          if (!box || !first || !last) continue
+          const center = (first.getBoundingClientRect().left + last.getBoundingClientRect().right) / 2
+          const rect = list.getBoundingClientRect()
+          const shift = center - (rect.left + rect.width / 2)
+          list.style.setProperty('--curriculum-stem-shift', `${shift}px`)
+          box.style.transform = `translateX(${shift}px)`
+        }
+        if (currentExpanded.size === 0) {
+          scroll.querySelector('.curriculum-root-box')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+          return
+        }
+        const activeId = [...currentExpanded].at(-1)
+        const activeBox = [...scroll.querySelectorAll<HTMLButtonElement>('[data-curriculum-id]')].find(
+          (button) => button.dataset['curriculumId'] === activeId,
+        )
+        const children = activeBox?.parentElement?.querySelector<HTMLElement>(':scope > .curriculum-tree-list')
+        if (!activeBox || !children) return
+        const boxRect = activeBox.getBoundingClientRect()
+        const childRect = children.getBoundingClientRect()
+        const scrollRect = scroll.getBoundingClientRect()
+        const left = Math.min(boxRect.left, childRect.left)
+        const right = Math.max(boxRect.right, childRect.right)
+        if (left < scrollRect.left) scroll.scrollLeft += left - scrollRect.left
+        if (right > scrollRect.right) scroll.scrollLeft += right - scrollRect.right
+      })
+    },
+  )
   const chosen = createMemo(() =>
     tree()
       ?.children.flatMap((field) => [field, ...field.children, ...field.children.flatMap((item) => item.children)])

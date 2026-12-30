@@ -372,57 +372,26 @@ test('E資格のカリキュラムツリーを操作し、未登録試験を表�
     .evaluateAll((lists) =>
       lists.map((list) => {
         const children = [...list.children]
-        const listRect = list.getBoundingClientRect()
-        const firstChild = children[0]!.getBoundingClientRect()
-        const childTrunks = children.slice(0, -1).map((child, index) => {
-          const segment = getComputedStyle(child, '::after')
-          const childRect = child.getBoundingClientRect()
-          const nextRect = children[index + 1]!.getBoundingClientRect()
-          return {
-            startsAtConnector:
-              segment.left === '-9px' &&
-              Math.abs(childRect.top + Number.parseFloat(segment.top) - (childRect.top + 23)) <= 1,
-            endsAtNextConnector:
-              Math.abs(
-                childRect.top +
-                  Number.parseFloat(segment.top) +
-                  Number.parseFloat(segment.height) +
-                  1 -
-                  (nextRect.top + 23),
-              ) <= 1,
-          }
-        })
-        const parentBranch = list.parentElement!
-        const parentLine = getComputedStyle(parentBranch, '::after')
-        const parentBox = parentBranch.querySelector(':scope > .curriculum-box')!.getBoundingClientRect()
-        const trunkX = listRect.left - 9
+        const boxes = children.map((child) =>
+          child.querySelector(':scope > .curriculum-branch > .curriculum-box')!.getBoundingClientRect(),
+        )
+        const parent = list.parentElement!.querySelector(':scope > .curriculum-box')!.getBoundingClientRect()
+        const stem = getComputedStyle(list, '::before')
         return {
-          childLines: children.map((child) => {
-            const stub = getComputedStyle(child, '::before')
-            const box = child.querySelector(':scope > .curriculum-branch > .curriculum-box')!.getBoundingClientRect()
-            const childRect = child.getBoundingClientRect()
-            return {
-              stubVisible: stub.content !== 'none' && stub.width === '9px' && stub.left === '-9px',
-              stubMeetsBox:
-                Math.abs(childRect.left + Number.parseFloat(stub.left) + Number.parseFloat(stub.width) - box.left) <= 1,
-            }
-          }),
-          trunkBetweenBoxes: Math.abs(trunkX - (firstChild.left - 9)) <= 1,
-          parentLineMeetsTrunk: Math.abs(parentBox.right + Number.parseFloat(parentLine.width) - trunkX) <= 1,
-          childTrunks,
-          lastChildHasNoTrunk: getComputedStyle(children.at(-1)!, '::after').content === 'none',
+          siblingsShareTop: boxes.every((box) => Math.abs(box.top - boxes[0]!.top) <= 1),
+          childrenBelowParent: boxes[0]!.top > parent.bottom,
+          parentCentered: Math.abs((parent.left + parent.right - boxes[0]!.left - boxes.at(-1)!.right) / 2) <= 1,
+          verticalStem: stem.content !== 'none' && stem.height === '24px',
+          horizontalTrunk: children.length === 1 || getComputedStyle(children[0]!, '::before').content !== 'none',
+          childStubs: children.every((child) => getComputedStyle(child, '::after').height === '24px'),
         }
       }),
     )
   expect(connectorGeometry.length).toBeGreaterThan(0)
   expect(
     connectorGeometry.every(
-      ({ childLines, childTrunks, trunkBetweenBoxes, parentLineMeetsTrunk, lastChildHasNoTrunk }) =>
-        childLines.every(({ stubVisible, stubMeetsBox }) => stubVisible && stubMeetsBox) &&
-        childTrunks.every(({ startsAtConnector, endsAtNextConnector }) => startsAtConnector && endsAtNextConnector) &&
-        trunkBetweenBoxes &&
-        parentLineMeetsTrunk &&
-        lastChildHasNoTrunk,
+      ({ siblingsShareTop, childrenBelowParent, parentCentered, verticalStem, horizontalTrunk, childStubs }) =>
+        siblingsShareTop && childrenBelowParent && parentCentered && verticalStem && horizontalTrunk && childStubs,
     ),
     JSON.stringify(connectorGeometry),
   ).toBe(true)
