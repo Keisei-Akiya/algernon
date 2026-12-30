@@ -9,7 +9,7 @@ Algernon is a smartphone-first certification study app. Its Solid 2 client opens
 - `platform/ui` owns reusable UI primitives and the Solarized design tokens; it contains no business logic.
 - `tooling` contains repository checks and local D1 setup.
 
-The field tree and exam rows read catalog data from D1 through the catalog API; selecting a field includes exams assigned to that field or any descendant. The quiz accepts a choice and reason. Results show the submitted reason and answer explanation.
+The field tree and exam rows read catalog data from D1 through the catalog API; selecting a field includes exams assigned to that field or any descendant. Exam detail pages show a CASE curriculum map when one is registered, and a map-shaped placeholder otherwise. The curriculum API is `GET /api/exams/<exam-id>/curriculum`; the E資格 CASE syllabus is seeded by migration `0004_curriculum.sql`. The quiz accepts a choice and reason. Results show the submitted reason and answer explanation.
 
 ## Deployment and D1
 

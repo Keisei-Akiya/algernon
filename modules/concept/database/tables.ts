@@ -50,3 +50,39 @@ export const examFields = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.examId, table.fieldId] })],
 )
+
+export const curriculumDocuments = sqliteTable('curriculum_documents', {
+  identifier: text('identifier').primaryKey(),
+  examId: text('exam_id')
+    .notNull()
+    .unique()
+    .references(() => exams.id),
+  title: text('title').notNull(),
+  creator: text('creator').notNull(),
+  version: text('version').notNull(),
+})
+
+export const curriculumItems = sqliteTable('curriculum_items', {
+  identifier: text('identifier').primaryKey(),
+  documentId: text('document_id')
+    .notNull()
+    .references(() => curriculumDocuments.identifier),
+  fullStatement: text('full_statement').notNull(),
+  itemType: text('item_type', { enum: ['分野', '項目', '小項目'] }).notNull(),
+  sortOrder: integer('sort_order').notNull(),
+})
+
+export const curriculumAssociations = sqliteTable('curriculum_associations', {
+  identifier: text('identifier').primaryKey(),
+  documentId: text('document_id')
+    .notNull()
+    .references(() => curriculumDocuments.identifier),
+  associationType: text('association_type', { enum: ['isChildOf', 'isPartOf', 'precedes', 'isRelatedTo'] }).notNull(),
+  originId: text('origin_id')
+    .notNull()
+    .references(() => curriculumItems.identifier),
+  destinationId: text('destination_id')
+    .notNull()
+    .references(() => curriculumItems.identifier),
+  notes: text('notes').notNull(),
+})

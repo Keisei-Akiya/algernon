@@ -87,6 +87,7 @@ const captureDiagnostics = (page: Page, diagnostics: string[]) => {
 let server: Awaited<ReturnType<typeof startServer>> | undefined
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   const bootstrap = await startServer()
   await fetch(`${bootstrap.baseUrl}/api/questions/current`)
   await bootstrap.stop()
@@ -230,7 +231,9 @@ test('field tree → exam actions → quiz → results → resume', async ({ pag
   await page.locator('html').evaluate((element) => element.removeAttribute('data-theme'))
   await page.getByRole('treeitem', { name: '基礎' }).click()
   await page.getByRole('button', { name: 'Cloud Practitioner' }).click()
-  await expect(page.getByRole('button', { name: 'Cloud Practitioner' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page).toHaveURL(/\/exams\/[^/]+$/)
+  await expect(page.getByRole('heading', { name: 'Cloud Practitioner' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'カリキュラム未登録' })).toBeVisible()
   await expect(page.getByRole('button', { name: '問題を解く' })).toBeVisible()
   const catalogResponse = await request.get(`${server.baseUrl}/api/catalog`)
   const catalog = await catalogResponse.json()
@@ -243,9 +246,8 @@ test('field tree → exam actions → quiz → results → resume', async ({ pag
   await page.getByRole('link', { name: '分野' }).click()
   await page.getByRole('treeitem', { name: '基礎' }).click()
   await page.getByRole('button', { name: 'AZ-900' }).click()
-  await expect(page.getByRole('button', { name: 'Cloud Practitioner' })).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByRole('button', { name: 'AZ-900' })).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByRole('button', { name: '問題を解く' })).toBeVisible()
+  await expect(page).toHaveURL(/\/exams\/[^/]+$/)
+  await expect(page.getByRole('heading', { name: 'Azure Fundamentals' })).toBeVisible()
   await expect(page.getByRole('button', { name: '編集する' })).toBeVisible()
   await page.screenshot({ path: `${screenshotDirectory}/exam-expanded.png`, fullPage: true })
   await page.getByRole('button', { name: '問題を解く' }).click()
@@ -340,6 +342,48 @@ test('field tree → exam actions → quiz → results → resume', async ({ pag
   expect(diagnostics).toEqual([])
 })
 
+test('E資格のカリキュラムを中心項目でたどり、未登録試験に地図型スケルトンを表示する', async ({ page, request }) => {
+  assert.ok(server)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const curriculumResponse = await request.get(`${server.baseUrl}/api/exams/e-test/curriculum`)
+  expect(curriculumResponse.status()).toBe(200)
+  const curriculumBody = await curriculumResponse.json()
+  expect(curriculumBody.items).toHaveLength(74)
+  expect(curriculumBody.associations).toHaveLength(111)
+  await page.goto(`${server.baseUrl}/exams/e-test`)
+  await expect(page.getByRole('heading', { name: 'E資格' })).toBeVisible()
+  await expect(page.locator('.curriculum-field-list .curriculum-focus-box')).toHaveCount(5)
+  await expect(
+    page.locator('.curriculum-field-list .curriculum-arrow[aria-label="precedes 右向き"]').first(),
+  ).toBeVisible()
+  await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 390)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
+  await page.getByRole('button', { name: '深層学習の基礎' }).click()
+  await expect(page.locator('[data-current-focus="true"]')).toContainText('深層学習の基礎')
+  await expect.poll(() => page.locator('.curriculum-map').evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+  await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 390)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-focused-deep-learning.png`, fullPage: false })
+  let depth = 0
+  while ((await page.locator('.curriculum-contents .curriculum-focus-box').count()) > 0 && depth < 8) {
+    await page.locator('.curriculum-contents .curriculum-focus-box').first().click()
+    depth += 1
+  }
+  await expect(page.locator('.curriculum-contents .curriculum-focus-box')).toHaveCount(0)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-focused-terminal.png`, fullPage: false })
+  const missing = await request.get(`${server.baseUrl}/api/exams/not-a-real-exam/curriculum`)
+  expect(missing.status()).toBe(404)
+  expect(missing.headers()['content-type']).toContain('application/problem+json')
+  const emptyCurriculum = await request.get(`${server.baseUrl}/api/exams/az-900/curriculum`)
+  expect(emptyCurriculum.status()).toBe(200)
+  expect(await emptyCurriculum.json()).toMatchObject({ document: null, items: [], associations: [] })
+  await page.goto(`${server.baseUrl}/exams/az-900`)
+  await expect(page.getByRole('img', { name: 'カリキュラム未登録' })).toBeVisible()
+  await expect(page.getByText('まだありません')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '問題を解く' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '編集する' })).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-skeleton.png`, fullPage: false })
+})
+
 test('adds and edits exams, persists acquisition, and validates atomic catalog writes', async ({ page, request }) => {
   assert.ok(server)
   const diagnostics: string[] = []
@@ -366,16 +410,15 @@ test('adds and edits exams, persists acquisition, and validates atomic catalog w
   await page.getByLabel('資格名').fill('架空クラウド運用資格 更新版')
   await page.getByLabel('取得済み').check()
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'FICT-007' })).toBeVisible()
-  await page.getByRole('button', { name: 'FICT-007' }).click()
-  await expect(page.getByRole('img', { name: '取得済み' })).toBeVisible()
-  await expect(page.getByText('取得済み', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '架空クラウド運用資格 更新版' })).toBeVisible()
   await page.screenshot({ path: `${screenshotDirectory}/acquired.png`, fullPage: true })
   await page.reload()
-  await expect(page.getByRole('button', { name: 'FICT-007' })).toBeVisible()
-  await page.getByRole('button', { name: 'FICT-007' }).click()
-  await expect(page.getByRole('img', { name: '取得済み' })).toBeVisible()
-  await expect(page.getByText('取得済み', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '架空クラウド運用資格 更新版' })).toBeVisible()
+  const acquiredCatalog = await request.get(`${server.baseUrl}/api/catalog`)
+  const acquiredBody = await acquiredCatalog.json()
+  expect(acquiredBody.exams.find((exam: { code: string | null }) => exam.code === 'FICT-007')).toMatchObject({
+    acquired: true,
+  })
 
   const payload = {
     providerId: 'azure',

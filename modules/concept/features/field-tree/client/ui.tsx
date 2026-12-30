@@ -6,9 +6,8 @@ import { loadCatalog, type Catalog } from '#modules/concept/catalog.ts'
 export type FieldTreeProps = {
   hasLastPosition: boolean
   onAdd: (fieldId: string) => void
-  onEdit: (examId: string, fieldId: string) => void
+  onOpen: (examId: string) => void
   onResume: () => void
-  onSolve: () => void
 }
 type FieldBranchProps = {
   fieldId: string
@@ -55,7 +54,6 @@ const FieldBranch = (props: FieldBranchProps): JSX.Element => {
 
 export const FieldTree = (props: FieldTreeProps): JSX.Element => {
   const [selected, setSelected] = createSignal(sessionStorage.getItem('algernon-selected-field') ?? '基礎')
-  const [expandedExam, setExpandedExam] = createSignal<string>()
   const [catalog, setCatalog] = createSignal<Catalog>()
   const [loading, setLoading] = createSignal(true)
   const [error, setError] = createSignal(false)
@@ -86,7 +84,6 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
   const selectField = (fieldId: string) => {
     sessionStorage.setItem('algernon-selected-field', fieldId)
     setSelected(fieldId)
-    setExpandedExam(undefined)
   }
   createEffect(
     () => [loading(), catalog(), selected()],
@@ -153,12 +150,7 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
             <For each={catalog()?.exams ?? []}>
               {(exam) => (
                 <li class="field-exam">
-                  <button
-                    class="field-exam-toggle"
-                    type="button"
-                    aria-expanded={expandedExam() === exam.id ? 'true' : 'false'}
-                    onClick={() => setExpandedExam(expandedExam() === exam.id ? undefined : exam.id)}
-                  >
+                  <button class="field-exam-toggle" type="button" onClick={() => props.onOpen(exam.id)}>
                     <span>{exam.code ?? exam.name}</span>
                     <Show when={exam.acquired}>
                       <span class="acquired-mark" role="img" aria-label="取得済み">
@@ -166,16 +158,6 @@ export const FieldTree = (props: FieldTreeProps): JSX.Element => {
                       </span>
                     </Show>
                   </button>
-                  <Show when={expandedExam() === exam.id}>
-                    <div class="field-exam-actions">
-                      <button type="button" onClick={props.onSolve}>
-                        問題を解く
-                      </button>
-                      <button type="button" onClick={() => props.onEdit(exam.id, selected())}>
-                        編集する
-                      </button>
-                    </div>
-                  </Show>
                 </li>
               )}
             </For>
