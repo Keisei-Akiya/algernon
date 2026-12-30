@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest'
-import { layoutGraph, liftAssociations } from '#modules/concept/features/get-curriculum/client/view.ts'
+import {
+  associationNeighbors,
+  liftAssociations,
+  longestPathRanks,
+  transitiveReduction,
+} from '#modules/concept/features/get-curriculum/client/view.ts'
 import type { CurriculumAssociation, CurriculumItem } from '#modules/concept/features/get-curriculum/client/view.ts'
 
 const item = (identifier: string, sortOrder: number): CurriculumItem => ({
@@ -26,23 +31,33 @@ test('lifts hidden endpoints to visible ancestors and removes loops and duplicat
   expect(liftAssociations(associations, new Set(['child', 'root']))).toHaveLength(1)
 })
 
-test('lays nodes into non-overlapping boxes and tolerates precedes cycles', () => {
-  const items = [item('a', 0), item('b', 1), item('c', 2)]
+test('reduces transitive precedes edges and assigns longest-path ranks', () => {
+  const items = [item('a', 0), item('b', 1), item('c', 2), item('d', 3)]
   const edges = [
     edge('ab', 'precedes', 'a', 'b'),
     edge('bc', 'precedes', 'b', 'c'),
-    edge('ca', 'precedes', 'c', 'a'),
+    edge('ac', 'precedes', 'a', 'c'),
+    edge('cd', 'precedes', 'c', 'd'),
   ].map((value) => ({ ...value, from: value.originId, to: value.destinationId }))
-  const nodes = layoutGraph(items, edges)
-  expect(nodes).toHaveLength(3)
-  expect(
-    nodes.every((left, index) =>
-      nodes
-        .slice(index + 1)
-        .every(
-          (right) =>
-            left.x + 156 <= right.x || right.x + 156 <= left.x || left.y + 60 <= right.y || right.y + 60 <= left.y,
-        ),
-    ),
-  ).toBe(true)
+  expect(transitiveReduction(edges).map((value) => value.identifier)).toEqual(['ab', 'bc', 'cd'])
+  expect(longestPathRanks(items, transitiveReduction(edges)).map((node) => [node.item.identifier, node.rank])).toEqual([
+    ['a', 0],
+    ['b', 1],
+    ['c', 2],
+    ['d', 3],
+  ])
+})
+
+test('returns real, de-duplicated predecessor and successor endpoints outside a subtree', () => {
+  const associations = [
+    edge('pre-1', 'precedes', 'external-pre', 'inside-a'),
+    edge('pre-2', 'precedes', 'external-pre', 'inside-b'),
+    edge('inside', 'precedes', 'inside-a', 'inside-b'),
+    edge('post-1', 'precedes', 'inside-a', 'external-post'),
+    edge('post-2', 'precedes', 'inside-b', 'external-post'),
+  ]
+  expect(associationNeighbors(associations, new Set(['inside-a', 'inside-b']))).toEqual({
+    predecessors: ['external-pre'],
+    successors: ['external-post'],
+  })
 })

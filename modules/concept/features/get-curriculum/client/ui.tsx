@@ -2,7 +2,12 @@ import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { loadCurriculum } from '#modules/concept/features/get-curriculum/client/store.ts'
 import type { Curriculum } from '#modules/concept/features/get-curriculum/contract.ts'
-import { liftAssociations } from '#modules/concept/features/get-curriculum/client/view.ts'
+import {
+  associationNeighbors,
+  liftAssociations,
+  longestPathRanks,
+  transitiveReduction,
+} from '#modules/concept/features/get-curriculum/client/view.ts'
 
 export type CurriculumGraphProps = { examId: string }
 export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
@@ -56,35 +61,38 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
     const visible = new Set(fields.map((item) => item.identifier))
     if (focus) visible.add(focus.identifier)
     for (const ancestor of ancestors) visible.add(ancestor.identifier)
-    for (const child of focus ? childrenOf(focus.identifier) : []) visible.add(child.identifier)
     const lifted = liftAssociations(curriculum.associations, visible)
-      .filter((edge) => edge.associationType !== 'precedes' || (visible.has(edge.from) && visible.has(edge.to)))
-      .map((edge) => ({
-        ...edge,
-        origin: itemById.get(edge.from)?.fullStatement ?? '',
-        destination: itemById.get(edge.to)?.fullStatement ?? '',
-      }))
-    const rows = focus ? lifted.filter((edge) => edge.from === focus.identifier || edge.to === focus.identifier) : []
+    const reduced = transitiveReduction(lifted)
+    const graph = longestPathRanks(fields, reduced)
+    const subtree = new Set<string>()
+    if (focus) {
+      const addDescendants = (identifier: string) => {
+        if (subtree.has(identifier)) return
+        subtree.add(identifier)
+        for (const child of childrenOf(identifier)) addDescendants(child.identifier)
+      }
+      addDescendants(focus.identifier)
+    }
+    const neighbors = associationNeighbors(curriculum.associations, subtree)
+    const rows = focus
+      ? curriculum.associations
+          .filter(
+            (edge) =>
+              edge.associationType !== 'isChildOf' && (subtree.has(edge.originId) || subtree.has(edge.destinationId)),
+          )
+          .map((edge) => ({
+            ...edge,
+            origin: itemById.get(edge.originId)?.fullStatement ?? '',
+            destination: itemById.get(edge.destinationId)?.fullStatement ?? '',
+          }))
+      : []
     const related = rows.filter((edge) => edge.associationType === 'isRelatedTo')
     const partOf = rows.filter((edge) => edge.associationType === 'isPartOf')
-    const precedesIn = rows.filter(
-      (edge) => edge.associationType === 'precedes' && edge.destinationId === focus?.identifier,
-    )
-    const precedesOut = rows.filter(
-      (edge) => edge.associationType === 'precedes' && edge.originId === focus?.identifier,
-    )
-    const adjacentPrecedes = fields
-      .slice(0, -1)
-      .map((item, index) =>
-        lifted.some(
-          (edge) =>
-            edge.associationType === 'precedes' &&
-            edge.from === item.identifier &&
-            edge.to === fields[index + 1]?.identifier,
-        ),
-      )
+    const precedesIn = neighbors.predecessors.map((id) => itemById.get(id)).filter((value) => value !== undefined)
+    const precedesOut = neighbors.successors.map((id) => itemById.get(id)).filter((value) => value !== undefined)
     return {
       fields,
+      graph,
       focus,
       ancestors,
       children: focus ? childrenOf(focus.identifier) : [],
@@ -93,7 +101,6 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
       related,
       partOf,
       notes: rows.filter((edge) => edge.notes.trim().length > 0),
-      adjacentPrecedes,
     }
   })
 
@@ -102,7 +109,7 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
     const current = view()
     if (!current) return [] as string[]
     const names = new Set<string>()
-    if (!current.focus && current.adjacentPrecedes.some(Boolean)) names.add('precedes')
+    if (!current.focus && current.graph.some((node) => node.rank < 2)) names.add('precedes')
     if (current.precedesIn.length + current.precedesOut.length > 0) names.add('precedes')
     if (current.related.length > 0) names.add('isRelatedTo')
     if (current.partOf.length > 0) names.add('isPartOf')
@@ -134,18 +141,21 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
             when={focus()}
             fallback={
               <div class="curriculum-field-list" aria-label="分野一覧">
-                <For each={view()?.fields ?? []}>
-                  {(item, index) => (
-                    <>
-                      <button class="curriculum-focus-box" type="button" onClick={() => setSelected(item.identifier)}>
-                        {item.fullStatement}
-                      </button>
-                      <Show when={view()?.adjacentPrecedes[index()]}>
-                        <div class="curriculum-arrow precedes-arrow" aria-label="precedes 右向き">
-                          <span />
-                        </div>
-                      </Show>
-                    </>
+                <For each={[0, 1, 2]}>
+                  {(rank) => (
+                    <div class="curriculum-field-column">
+                      <For each={view()?.graph.filter((node) => node.rank === rank) ?? []}>
+                        {(node) => (
+                          <button
+                            class="curriculum-focus-box"
+                            type="button"
+                            onClick={() => setSelected(node.item.identifier)}
+                          >
+                            {node.item.fullStatement}
+                          </button>
+                        )}
+                      </For>
+                    </div>
                   )}
                 </For>
               </div>
@@ -176,8 +186,8 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
                     <h3>中心へ precedes する項目</h3>
                     <For each={view()?.precedesIn ?? []}>
                       {(edge) => (
-                        <button class="curriculum-focus-box" type="button" onClick={() => setSelected(edge.from)}>
-                          {edge.origin}
+                        <button class="curriculum-focus-box" type="button" onClick={() => setSelected(edge.identifier)}>
+                          {edge.fullStatement}
                         </button>
                       )}
                     </For>
@@ -217,8 +227,8 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
                     <h3>中心が precedes する項目</h3>
                     <For each={view()?.precedesOut ?? []}>
                       {(edge) => (
-                        <button class="curriculum-focus-box" type="button" onClick={() => setSelected(edge.to)}>
-                          {edge.destination}
+                        <button class="curriculum-focus-box" type="button" onClick={() => setSelected(edge.identifier)}>
+                          {edge.fullStatement}
                         </button>
                       )}
                     </For>
@@ -232,9 +242,11 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
                         <button
                           class="curriculum-focus-box"
                           type="button"
-                          onClick={() => setSelected(edge.from === item().identifier ? edge.to : edge.from)}
+                          onClick={() =>
+                            setSelected(edge.originId === item().identifier ? edge.destinationId : edge.originId)
+                          }
                         >
-                          {edge.from === item().identifier ? edge.destination : edge.origin}
+                          {edge.originId === item().identifier ? edge.destination : edge.origin}
                         </button>
                       )}
                     </For>
@@ -248,9 +260,11 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
                         <button
                           class="curriculum-focus-box"
                           type="button"
-                          onClick={() => setSelected(edge.from === item().identifier ? edge.to : edge.from)}
+                          onClick={() =>
+                            setSelected(edge.originId === item().identifier ? edge.destinationId : edge.originId)
+                          }
                         >
-                          {edge.from === item().identifier ? edge.destination : edge.origin}
+                          {edge.originId === item().identifier ? edge.destination : edge.origin}
                         </button>
                       )}
                     </For>

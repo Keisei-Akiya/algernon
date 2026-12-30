@@ -352,17 +352,45 @@ test('E資格のカリキュラムを中心項目でたどり、未登録試験�
   expect(curriculumBody.associations).toHaveLength(111)
   await page.goto(`${server.baseUrl}/exams/e-test`)
   await expect(page.getByRole('heading', { name: 'E資格' })).toBeVisible()
-  await expect(page.locator('.curriculum-field-list .curriculum-focus-box')).toHaveCount(5)
-  await expect(
-    page.locator('.curriculum-field-list .curriculum-arrow[aria-label="precedes 右向き"]').first(),
-  ).toBeVisible()
-  await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 390)
+  const overviewBoxes = page.locator('.curriculum-field-list .curriculum-focus-box')
+  await expect(overviewBoxes).toHaveCount(5)
+  await expect(page.locator('.curriculum-field-list .curriculum-field-column')).toHaveCount(3)
+  await expect
+    .poll(() =>
+      page
+        .locator('.curriculum-field-list .curriculum-field-column')
+        .evaluateAll((columns) =>
+          columns.slice(0, 2).every((column) => getComputedStyle(column, '::before').content === '""'),
+        ),
+    )
+    .toBe(true)
+  await expect
+    .poll(() =>
+      overviewBoxes.evaluateAll((boxes) =>
+        boxes.every((box) => {
+          const { left, right } = box.getBoundingClientRect()
+          return left >= 0 && right <= window.innerWidth
+        }),
+      ),
+    )
+    .toBe(true)
   await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
   await page.getByRole('button', { name: '深層学習の基礎' }).click()
   await expect(page.locator('[data-current-focus="true"]')).toContainText('深層学習の基礎')
-  await expect.poll(() => page.locator('.curriculum-map').evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
-  await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 390)
   await page.screenshot({ path: `${screenshotDirectory}/curriculum-focused-deep-learning.png`, fullPage: false })
+  await page.getByRole('button', { name: '順伝播型ネットワーク' }).click()
+  await expect(page.locator('[data-current-focus="true"]')).toContainText('順伝播型ネットワーク')
+  await page.getByRole('button', { name: '多層パーセプトロン' }).click()
+  await expect(page.locator('[data-current-focus="true"]')).toContainText('多層パーセプトロン')
+  await expect(page.getByRole('button', { name: '誤差逆伝播法' })).toBeVisible()
+  await expect
+    .poll(() =>
+      page.getByRole('button', { name: '誤差逆伝播法' }).evaluate((box) => {
+        const { left, right } = box.getBoundingClientRect()
+        return left >= 0 && right <= window.innerWidth
+      }),
+    )
+    .toBe(true)
   let depth = 0
   while ((await page.locator('.curriculum-contents .curriculum-focus-box').count()) > 0 && depth < 8) {
     await page.locator('.curriculum-contents .curriculum-focus-box').first().click()
