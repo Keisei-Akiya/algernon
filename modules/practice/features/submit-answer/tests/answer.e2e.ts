@@ -364,6 +364,65 @@ test('E資格のカリキュラムツリーを操作し、未登録試験を表�
   const scroll = page.locator('.curriculum-scroll').last()
   await expect.poll(() => scroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  const connectorGeometry = await page
+    .locator('.curriculum-tree-list:not(.curriculum-tree-root)')
+    .evaluateAll((lists) =>
+      lists.map((list) => {
+        const children = [...list.children]
+        const listRect = list.getBoundingClientRect()
+        const firstChild = children[0]!.getBoundingClientRect()
+        const childTrunks = children.slice(0, -1).map((child, index) => {
+          const segment = getComputedStyle(child, '::after')
+          const childRect = child.getBoundingClientRect()
+          const nextRect = children[index + 1]!.getBoundingClientRect()
+          return {
+            startsAtConnector:
+              segment.left === '-9px' &&
+              Math.abs(childRect.top + Number.parseFloat(segment.top) - (childRect.top + 23)) <= 1,
+            endsAtNextConnector:
+              Math.abs(
+                childRect.top +
+                  Number.parseFloat(segment.top) +
+                  Number.parseFloat(segment.height) +
+                  1 -
+                  (nextRect.top + 23),
+              ) <= 1,
+          }
+        })
+        const parentBranch = list.parentElement!
+        const parentLine = getComputedStyle(parentBranch, '::after')
+        const parentBox = parentBranch.querySelector(':scope > .curriculum-box')!.getBoundingClientRect()
+        const trunkX = listRect.left - 9
+        return {
+          childLines: children.map((child) => {
+            const stub = getComputedStyle(child, '::before')
+            const box = child.querySelector(':scope > .curriculum-branch > .curriculum-box')!.getBoundingClientRect()
+            const childRect = child.getBoundingClientRect()
+            return {
+              stubVisible: stub.content !== 'none' && stub.width === '9px' && stub.left === '-9px',
+              stubMeetsBox:
+                Math.abs(childRect.left + Number.parseFloat(stub.left) + Number.parseFloat(stub.width) - box.left) <= 1,
+            }
+          }),
+          trunkBetweenBoxes: Math.abs(trunkX - (firstChild.left - 9)) <= 1,
+          parentLineMeetsTrunk: Math.abs(parentBox.right + Number.parseFloat(parentLine.width) - trunkX) <= 1,
+          childTrunks,
+          lastChildHasNoTrunk: getComputedStyle(children.at(-1)!, '::after').content === 'none',
+        }
+      }),
+    )
+  expect(connectorGeometry.length).toBeGreaterThan(0)
+  expect(
+    connectorGeometry.every(
+      ({ childLines, childTrunks, trunkBetweenBoxes, parentLineMeetsTrunk, lastChildHasNoTrunk }) =>
+        childLines.every(({ stubVisible, stubMeetsBox }) => stubVisible && stubMeetsBox) &&
+        childTrunks.every(({ startsAtConnector, endsAtNextConnector }) => startsAtConnector && endsAtNextConnector) &&
+        trunkBetweenBoxes &&
+        parentLineMeetsTrunk &&
+        lastChildHasNoTrunk,
+    ),
+    JSON.stringify(connectorGeometry),
+  ).toBe(true)
   await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
   await page.getByRole('button', { name: '情報理論', exact: true }).click()
   await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText('情報理論')

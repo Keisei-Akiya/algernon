@@ -979,24 +979,24 @@ textarea::placeholder {
   position: absolute;
   left: 108px;
   top: 23px;
-  width: 18px;
+  width: 9px;
   border-top: 1px solid var(--muted);
-}
-.curriculum-branch > .curriculum-tree-list::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 23px;
-  bottom: 23px;
-  border-left: 1px solid var(--muted);
 }
 .curriculum-tree-list > .curriculum-tree-node::before {
   content: '';
   position: absolute;
-  left: 0;
+  left: -9px;
   top: 23px;
-  width: 18px;
+  width: 9px;
   border-top: 1px solid var(--muted);
+}
+.curriculum-tree-list > .curriculum-tree-node:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 23px;
+  height: calc(100% + 9px);
+  border-left: 1px solid var(--muted);
 }
 .curriculum-box {
   grid-column: 1;
