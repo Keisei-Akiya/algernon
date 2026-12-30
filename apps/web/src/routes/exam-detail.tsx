@@ -20,7 +20,7 @@ export const ExamDetailRoute = () => {
   }
   return (
     <main class="screen exam-detail">
-      <h1>{name()}</h1>
+      <h1 class="visually-hidden">{name()}</h1>
       <CurriculumGraph examId={params().examId} examName={name()} />
       <div class="exam-detail-actions">
         <button type="button" onClick={solve}>

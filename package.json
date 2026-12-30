@@ -37,8 +37,6 @@
     "@tanstack/solid-router": "2.0.0-rc.12",
     "@ui-sdk/core": "0.1.0-beta.25",
     "@ui-sdk/solid": "0.1.0-beta.25",
-    "cytoscape": "^3.35.1",
-    "cytoscape-dagre": "^4.1.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.6",
     "solid-js": "2.0.6",
