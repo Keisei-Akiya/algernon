@@ -1018,6 +1018,12 @@ button.curriculum-box {
   font: inherit;
   cursor: pointer;
 }
+.curriculum-expansion-marker {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 4px;
+  font-weight: 700;
+}
 .curriculum-associated {
   border-color: var(--solar-orange);
   border-style: dashed;

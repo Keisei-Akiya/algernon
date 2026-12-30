@@ -362,8 +362,11 @@ test('E資格のカリキュラムツリーを操作し、未登録試験を表�
     await expect(page.getByText(label, { exact: true })).toBeVisible()
   }
   const scroll = page.locator('.curriculum-scroll').last()
-  await expect.poll(() => scroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
+  await scroll.locator('button[aria-expanded="false"]').first().click()
+  await expect(scroll.locator('button[aria-expanded="true"]')).toHaveCount(1)
+  await expect.poll(() => scroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
   const connectorGeometry = await page
     .locator('.curriculum-tree-list:not(.curriculum-tree-root)')
     .evaluateAll((lists) =>
@@ -423,9 +426,20 @@ test('E資格のカリキュラムツリーを操作し、未登録試験を表�
     ),
     JSON.stringify(connectorGeometry),
   ).toBe(true)
-  await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
-  await page.getByRole('button', { name: '情報理論', exact: true }).click()
-  await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText('情報理論')
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-field-open.png`, fullPage: false })
+  await scroll.locator('button[aria-expanded="false"]').first().click()
+  await expect(scroll.locator('button[aria-expanded="true"]')).toHaveCount(2)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-item-open.png`, fullPage: false })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  const associatedNode = scroll.locator('button.curriculum-associated').first()
+  const associatedLabel = await associatedNode.locator('span').first().textContent()
+  await associatedNode.click()
+  await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText(associatedLabel ?? '')
+  if ((await associatedNode.getAttribute('aria-expanded')) === 'true') {
+    await associatedNode.click()
+    await expect(associatedNode).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText(associatedLabel ?? '')
+  }
   await scroll.evaluate((element) => {
     element.scrollLeft = element.scrollWidth
   })
@@ -572,14 +586,25 @@ test('E資格の静的カリキュラム木と未登録スケルトンを表示�
   const curriculum = await (await page.request.get(`${server.baseUrl}/api/exams/e-test/curriculum`)).json()
   const leaf = curriculum.items.find((item: { itemType: string }) => item.itemType === '小項目')
   assert.ok(leaf)
+  await expect(tree.getByText(leaf.fullStatement, { exact: true })).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
+  const field = tree.locator('button[aria-expanded="false"]').first()
+  await field.click()
+  await expect(tree.locator('button[aria-expanded="true"]')).toHaveCount(1)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-field-open.png`, fullPage: false })
+  const secondField = tree
+    .locator('.curriculum-tree-root > li > .curriculum-branch > .curriculum-tree-list > .curriculum-tree-node')
+    .nth(1)
+    .locator('button[aria-expanded="false"]')
+  await secondField.click()
+  await expect(tree.locator('button[aria-expanded="true"]')).toHaveCount(2)
+  await tree.locator('button[aria-expanded="false"]').first().click()
+  await expect(tree.locator('button[aria-expanded="true"]')).toHaveCount(3)
   await expect(tree.getByText(leaf.fullStatement, { exact: true })).toBeVisible()
   await expect.poll(() => tree.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
-  await tree.evaluate((element) => {
-    element.scrollLeft = element.scrollWidth
-  })
-  await page.screenshot({ path: `${screenshotDirectory}/curriculum-scrolled-right.png`, fullPage: false })
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-item-open.png`, fullPage: false })
   await tree.locator('button.curriculum-associated').first().click()
   await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText('origin')
   await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText('type')
