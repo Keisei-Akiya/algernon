@@ -1381,11 +1381,100 @@ textarea::placeholder {
   width: 16%;
   border-top: 2px solid var(--muted);
 }
-.curriculum-skeleton i:last-child {
-  left: 67%;
-  top: 32px;
-  width: 16%;
-  height: auto;
+.curriculum-canvas {
+  width: 100%;
+  height: 340px;
+  touch-action: none;
+}
+.curriculum-list {
+  margin-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+.curriculum-list summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--accent);
+}
+.curriculum-list > div {
+  display: grid;
+  gap: 6px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 4px 0 8px;
+}
+.curriculum-list button {
+  min-height: 44px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  text-align: left;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.curriculum-list button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.curriculum-legend li > span {
+  width: 30px;
+  height: 0;
   border-top: 2px solid var(--muted);
-  background: none;
+}
+.curriculum-legend .legend-child {
+  border-top-width: 1px;
+}
+.curriculum-legend .legend-precedes {
+  position: relative;
+  border-color: var(--accent);
+}
+.curriculum-legend .legend-precedes::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid var(--accent);
+}
+.curriculum-legend .legend-related {
+  border-top-style: dashed;
+}
+.curriculum-legend .legend-part {
+  border-top: 3px double var(--solar-orange);
+}
+.curriculum-notes {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+}
+.curriculum-notes h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.curriculum-notes article {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.curriculum-notes article dl {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+.curriculum-notes article dl > div {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 8px;
+}
+.curriculum-notes article dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.curriculum-notes article dd {
+  margin: 0;
 }

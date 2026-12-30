@@ -11,94 +11,70 @@ export type CurriculumAssociation = {
   destinationId: string
   notes: string
 }
+export type VisibleNode = { data: { id: string; label: string; itemType: string } }
+export type VisibleEdge = {
+  data: { id: string; source: string; target: string; associationType: string; notes: string }
+}
+export type VisibleElements = { nodes: VisibleNode[]; edges: VisibleEdge[] }
 
-export type GraphNode = { item: CurriculumItem; rank: number }
-export type GraphEdge = CurriculumAssociation & { from: string; to: string }
-
-export const liftAssociations = (associations: CurriculumAssociation[], visible: ReadonlySet<string>): GraphEdge[] => {
-  const parents = new Map<string, string>()
-  for (const association of associations)
-    if (association.associationType === 'isChildOf') parents.set(association.originId, association.destinationId)
-  const ancestor = (identifier: string): string | undefined => {
+export const buildVisibleElements = (
+  examName: string,
+  items: CurriculumItem[],
+  associations: CurriculumAssociation[],
+  expanded: ReadonlySet<string>,
+): VisibleElements => {
+  const root = 'curriculum-root'
+  const hierarchy = associations.filter((edge) => edge.associationType === 'isChildOf')
+  const children = (parentId: string) =>
+    hierarchy.filter((edge) => edge.destinationId === parentId).map((edge) => edge.originId)
+  const fields = items.filter((item) => item.itemType === '分野').toSorted((a, b) => a.sortOrder - b.sortOrder)
+  const visible = new Set<string>([...fields.map((item) => item.identifier), root])
+  const queue = [...visible].filter((id) => id !== root && expanded.has(id))
+  while (queue.length) {
+    const parent = queue.shift()
+    if (!parent) continue
+    for (const id of children(parent))
+      if (!visible.has(id)) {
+        visible.add(id)
+        if (expanded.has(id)) queue.push(id)
+      }
+  }
+  const nodes: VisibleNode[] = [
+    { data: { id: root, label: examName, itemType: '試験' } },
+    ...items
+      .filter((item) => visible.has(item.identifier))
+      .map((item) => ({ data: { id: item.identifier, label: item.fullStatement, itemType: item.itemType } })),
+  ]
+  const parentByChild = new Map(hierarchy.map((edge) => [edge.originId, edge.destinationId]))
+  const endpoint = (id: string): string | undefined => {
+    let current: string | undefined = id
     const seen = new Set<string>()
-    let current: string | undefined = identifier
     while (current && !seen.has(current)) {
       if (visible.has(current)) return current
       seen.add(current)
-      current = parents.get(current)
+      current = parentByChild.get(current)
     }
     return undefined
   }
-  const merged = new Map<string, GraphEdge>()
-  for (const association of associations) {
-    if (association.associationType === 'isChildOf') continue
-    const from = ancestor(association.originId)
-    const to = ancestor(association.destinationId)
-    if (!from || !to || from === to) continue
-    const key = `${association.associationType}:${from}:${to}`
-    if (!merged.has(key)) merged.set(key, { ...association, from, to })
+  const edges: VisibleEdge[] = []
+  const keys = new Set<string>()
+  const add = (id: string, type: string, from: string, to: string, notes: string) => {
+    if (from === to) return
+    const key = `${type}:${from}:${to}`
+    if (keys.has(key)) return
+    keys.add(key)
+    edges.push({ data: { id, source: from, target: to, associationType: type, notes } })
   }
-  return [...merged.values()]
-}
-
-export const transitiveReduction = (edges: GraphEdge[]): GraphEdge[] => {
-  const precedes = edges.filter((edge) => edge.associationType === 'precedes')
-  const hasAlternatePath = (start: string, target: string, omitted: GraphEdge): boolean => {
-    const queue = [start]
-    const seen = new Set(queue)
-    while (queue.length > 0) {
-      const current = queue.shift()
-      if (!current) continue
-      for (const edge of precedes) {
-        if (edge === omitted || edge.from !== current || seen.has(edge.to)) continue
-        if (edge.to === target) return true
-        seen.add(edge.to)
-        queue.push(edge.to)
-      }
+  for (const field of fields) add(`root:${field.identifier}`, 'isChildOf', root, field.identifier, '')
+  for (const edge of associations) {
+    if (edge.associationType === 'isChildOf') {
+      if (visible.has(edge.originId) && visible.has(edge.destinationId))
+        add(edge.identifier, edge.associationType, edge.destinationId, edge.originId, edge.notes)
+    } else {
+      const from = endpoint(edge.originId)
+      const to = endpoint(edge.destinationId)
+      if (from && to) add(edge.identifier, edge.associationType, from, to, edge.notes)
     }
-    return false
   }
-  return edges.filter((edge) => edge.associationType !== 'precedes' || !hasAlternatePath(edge.from, edge.to, edge))
-}
-
-export const longestPathRanks = (items: CurriculumItem[], edges: GraphEdge[]): GraphNode[] => {
-  const precedes = edges.filter((edge) => edge.associationType === 'precedes')
-  const ranks = new Map(items.map((item) => [item.identifier, 0]))
-  for (let pass = 0; pass < items.length; pass++) {
-    let changed = false
-    for (const edge of precedes) {
-      const rank = ranks.get(edge.from)
-      if (rank === undefined || !ranks.has(edge.to)) continue
-      const next = Math.max(ranks.get(edge.to) ?? 0, rank + 1)
-      if (next !== ranks.get(edge.to)) {
-        ranks.set(edge.to, next)
-        changed = true
-      }
-    }
-    if (!changed) break
-  }
-  return items.map((item) => ({ item, rank: ranks.get(item.identifier) ?? 0 }))
-}
-
-const unique = (values: string[]) => [...new Set(values)]
-
-export const associationNeighbors = (associations: CurriculumAssociation[], subtree: ReadonlySet<string>) => {
-  return {
-    predecessors: unique(
-      associations
-        .filter(
-          (edge) =>
-            edge.associationType === 'precedes' && subtree.has(edge.destinationId) && !subtree.has(edge.originId),
-        )
-        .map((edge) => edge.originId),
-    ),
-    successors: unique(
-      associations
-        .filter(
-          (edge) =>
-            edge.associationType === 'precedes' && subtree.has(edge.originId) && !subtree.has(edge.destinationId),
-        )
-        .map((edge) => edge.destinationId),
-    ),
-  }
+  return { nodes, edges }
 }

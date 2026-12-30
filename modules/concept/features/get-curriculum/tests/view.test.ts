@@ -1,63 +1,40 @@
 import { expect, test } from 'vitest'
-import {
-  associationNeighbors,
-  liftAssociations,
-  longestPathRanks,
-  transitiveReduction,
-} from '#modules/concept/features/get-curriculum/client/view.ts'
+import { buildVisibleElements } from '#modules/concept/features/get-curriculum/client/view.ts'
 import type { CurriculumAssociation, CurriculumItem } from '#modules/concept/features/get-curriculum/client/view.ts'
 
-const item = (identifier: string, sortOrder: number): CurriculumItem => ({
-  identifier,
-  fullStatement: identifier,
-  itemType: '項目',
-  sortOrder,
-})
-const edge = (
-  identifier: string,
-  associationType: CurriculumAssociation['associationType'],
-  originId: string,
-  destinationId: string,
-): CurriculumAssociation => ({ identifier, associationType, originId, destinationId, notes: '' })
+const items: CurriculumItem[] = [
+  { identifier: 'f1', fullStatement: '分野一', itemType: '分野', sortOrder: 1 },
+  { identifier: 'f2', fullStatement: '分野二', itemType: '分野', sortOrder: 2 },
+  { identifier: 'a', fullStatement: '項目A', itemType: '項目', sortOrder: 1 },
+  { identifier: 'b', fullStatement: '項目B', itemType: '項目', sortOrder: 2 },
+  { identifier: 'leaf', fullStatement: '小項目', itemType: '小項目', sortOrder: 3 },
+]
+const associations: CurriculumAssociation[] = [
+  { identifier: 'a-parent', associationType: 'isChildOf', originId: 'a', destinationId: 'f1', notes: '' },
+  { identifier: 'b-parent', associationType: 'isChildOf', originId: 'b', destinationId: 'f1', notes: '' },
+  { identifier: 'leaf-parent', associationType: 'isChildOf', originId: 'leaf', destinationId: 'a', notes: '' },
+  { identifier: 'forward', associationType: 'precedes', originId: 'a', destinationId: 'b', notes: 'reason' },
+]
 
-test('lifts hidden endpoints to visible ancestors and removes loops and duplicates', () => {
-  const associations = [
-    edge('parent', 'isChildOf', 'child', 'root'),
-    edge('child2', 'isChildOf', 'child-b', 'root'),
-    edge('one', 'precedes', 'child', 'child-b'),
-    edge('two', 'precedes', 'child2', 'child'),
-  ]
-  expect(liftAssociations(associations, new Set(['root']))).toEqual([])
-  expect(liftAssociations(associations, new Set(['child', 'root']))).toHaveLength(1)
-})
-
-test('reduces transitive precedes edges and assigns longest-path ranks', () => {
-  const items = [item('a', 0), item('b', 1), item('c', 2), item('d', 3)]
-  const edges = [
-    edge('ab', 'precedes', 'a', 'b'),
-    edge('bc', 'precedes', 'b', 'c'),
-    edge('ac', 'precedes', 'a', 'c'),
-    edge('cd', 'precedes', 'c', 'd'),
-  ].map((value) => ({ ...value, from: value.originId, to: value.destinationId }))
-  expect(transitiveReduction(edges).map((value) => value.identifier)).toEqual(['ab', 'bc', 'cd'])
-  expect(longestPathRanks(items, transitiveReduction(edges)).map((node) => [node.item.identifier, node.rank])).toEqual([
-    ['a', 0],
-    ['b', 1],
-    ['c', 2],
-    ['d', 3],
-  ])
-})
-
-test('returns real, de-duplicated predecessor and successor endpoints outside a subtree', () => {
-  const associations = [
-    edge('pre-1', 'precedes', 'external-pre', 'inside-a'),
-    edge('pre-2', 'precedes', 'external-pre', 'inside-b'),
-    edge('inside', 'precedes', 'inside-a', 'inside-b'),
-    edge('post-1', 'precedes', 'inside-a', 'external-post'),
-    edge('post-2', 'precedes', 'inside-b', 'external-post'),
-  ]
-  expect(associationNeighbors(associations, new Set(['inside-a', 'inside-b']))).toEqual({
-    predecessors: ['external-pre'],
-    successors: ['external-post'],
-  })
+test('visible curriculum always connects every node and expands hierarchy in-place', () => {
+  const initial = buildVisibleElements('試験', items, associations, new Set())
+  expect(initial.nodes.map(({ data }) => data.id)).toEqual(['curriculum-root', 'f1', 'f2'])
+  expect(initial.edges).toHaveLength(2)
+  expect(
+    initial.nodes.every(({ data }) =>
+      initial.edges.some(({ data: edge }) => edge.source === data.id || edge.target === data.id),
+    ),
+  ).toBe(true)
+  const expanded = buildVisibleElements('試験', items, associations, new Set(['f1', 'a']))
+  expect(expanded.nodes.map(({ data }) => data.id)).toEqual(['curriculum-root', 'f1', 'f2', 'a', 'b', 'leaf'])
+  expect(
+    expanded.edges.some(
+      ({ data }) => data.associationType === 'precedes' && data.source === 'a' && data.target === 'b',
+    ),
+  ).toBe(true)
+  expect(
+    expanded.nodes.every(({ data }) =>
+      expanded.edges.some(({ data: edge }) => edge.source === data.id || edge.target === data.id),
+    ),
+  ).toBe(true)
 })

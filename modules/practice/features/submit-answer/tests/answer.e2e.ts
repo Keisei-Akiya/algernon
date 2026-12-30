@@ -342,7 +342,7 @@ test('field tree → exam actions → quiz → results → resume', async ({ pag
   expect(diagnostics).toEqual([])
 })
 
-test('E資格のカリキュラムを中心項目でたどり、未登録試験に地図型スケルトンを表示する', async ({ page, request }) => {
+test('E資格のカリキュラム地図をパン・展開し、未登録試験に地図型スケルトンを表示する', async ({ page, request }) => {
   assert.ok(server)
   await page.setViewportSize({ width: 390, height: 844 })
   const curriculumResponse = await request.get(`${server.baseUrl}/api/exams/e-test/curriculum`)
@@ -350,55 +350,58 @@ test('E資格のカリキュラムを中心項目でたどり、未登録試験�
   const curriculumBody = await curriculumResponse.json()
   expect(curriculumBody.items).toHaveLength(74)
   expect(curriculumBody.associations).toHaveLength(111)
-  await page.goto(`${server.baseUrl}/exams/e-test`)
+  await page.goto(`${server.baseUrl}/exams/e-test`, { timeout: 60_000 })
   await expect(page.getByRole('heading', { name: 'E資格' })).toBeVisible()
-  const overviewBoxes = page.locator('.curriculum-field-list .curriculum-focus-box')
-  await expect(overviewBoxes).toHaveCount(5)
-  await expect(page.locator('.curriculum-field-list .curriculum-field-column')).toHaveCount(3)
-  await expect(page.locator('.curriculum-overview-edges .curriculum-overview-edge')).toHaveCount(4)
-  await expect
-    .poll(() =>
-      page
-        .locator('.curriculum-field-list .curriculum-field-column')
-        .evaluateAll((columns) =>
-          columns.slice(0, 2).every((column) => getComputedStyle(column, '::before').content === 'none'),
-        ),
-    )
-    .toBe(true)
-  await expect
-    .poll(() =>
-      overviewBoxes.evaluateAll((boxes) =>
-        boxes.every((box) => {
-          const { left, right } = box.getBoundingClientRect()
-          return left >= 0 && right <= window.innerWidth
-        }),
-      ),
-    )
-    .toBe(true)
+  const canvas = page.locator('.curriculum-canvas')
+  await expect(canvas).toBeVisible()
+  await expect(canvas).toHaveAttribute('data-visible-node-count', '6')
+  await expect(canvas).toHaveAttribute('data-visible-edge-count', '13')
+  await expect(page.locator('.curriculum-list button')).toHaveCount(74)
+  await expect(page.locator('.curriculum-legend li')).toHaveText(['isChildOf', 'precedes', 'isRelatedTo', 'isPartOf'])
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
-  await page.getByRole('button', { name: '深層学習の基礎' }).click()
-  await expect(page.locator('[data-current-focus="true"]')).toContainText('深層学習の基礎')
-  await page.screenshot({ path: `${screenshotDirectory}/curriculum-focused-deep-learning.png`, fullPage: false })
-  await page.getByRole('button', { name: '順伝播型ネットワーク' }).click()
-  await expect(page.locator('[data-current-focus="true"]')).toContainText('順伝播型ネットワーク')
-  await page.getByRole('button', { name: '多層パーセプトロン' }).click()
-  await expect(page.locator('[data-current-focus="true"]')).toContainText('多層パーセプトロン')
-  await expect(page.getByRole('button', { name: '誤差逆伝播法' })).toBeVisible()
-  await expect
-    .poll(() =>
-      page.getByRole('button', { name: '誤差逆伝播法' }).evaluate((box) => {
-        const { left, right } = box.getBoundingClientRect()
-        return left >= 0 && right <= window.innerWidth
-      }),
-    )
-    .toBe(true)
-  let depth = 0
-  while ((await page.locator('.curriculum-contents .curriculum-focus-box').count()) > 0 && depth < 8) {
-    await page.locator('.curriculum-contents .curriculum-focus-box').first().click()
-    depth += 1
-  }
-  await expect(page.locator('.curriculum-contents .curriculum-focus-box')).toHaveCount(0)
-  await page.screenshot({ path: `${screenshotDirectory}/curriculum-focused-terminal.png`, fullPage: false })
+  const canvasBounds = await canvas.boundingBox()
+  assert.ok(canvasBounds)
+  await page.mouse.click(canvasBounds.x + canvasBounds.width - 35, canvasBounds.y + 160)
+  await expect.poll(async () => Number(await canvas.getAttribute('data-visible-node-count'))).toBeGreaterThan(6)
+  await page.locator('.curriculum-list summary').click()
+  const selectedItem = page.locator('.curriculum-list button[aria-pressed="true"]')
+  await expect(selectedItem).toHaveCount(1)
+  await selectedItem.click()
+  await expect(canvas).toHaveAttribute('data-visible-node-count', '6')
+  await page.locator('.curriculum-list summary').click()
+  const initialPan = Number(await canvas.getAttribute('data-pan-x'))
+  await page.mouse.move(canvasBounds.x + canvasBounds.width - 18, canvasBounds.y + 70)
+  await page.mouse.down()
+  await page.mouse.move(canvasBounds.x + 26, canvasBounds.y + 70, { steps: 8 })
+  await page.mouse.up()
+  await page.mouse.move(canvasBounds.x + canvasBounds.width - 18, canvasBounds.y + 70)
+  await page.mouse.down()
+  await page.mouse.move(canvasBounds.x + canvasBounds.width - 128, canvasBounds.y + 70, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(async () => Number(await canvas.getAttribute('data-pan-x'))).not.toBe(initialPan)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-panned-right.png`, fullPage: false })
+  await page.locator('.curriculum-list summary').click()
+  const field = page
+    .locator('.curriculum-list button')
+    .filter({ hasText: /^分野：/ })
+    .first()
+  await field.click()
+  await expect(canvas).toHaveAttribute('data-visible-node-count', '8')
+  await page.mouse.move(canvasBounds.x + canvasBounds.width - 18, canvasBounds.y + 70)
+  await page.mouse.down()
+  await page.mouse.move(canvasBounds.x + 26, canvasBounds.y + 70, { steps: 8 })
+  await page.mouse.up()
+  await page.mouse.move(canvasBounds.x + canvasBounds.width - 18, canvasBounds.y + 70)
+  await page.mouse.down()
+  await page.mouse.move(canvasBounds.x + canvasBounds.width - 128, canvasBounds.y + 70, { steps: 6 })
+  await page.mouse.up()
+  await page.mouse.move(canvasBounds.x + canvasBounds.width - 130, canvasBounds.y + 70)
+  await page.mouse.down()
+  await page.mouse.move(canvasBounds.x + canvasBounds.width - 215, canvasBounds.y + 70, { steps: 6 })
+  await page.mouse.up()
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-expanded-field.png`, fullPage: false })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   const missing = await request.get(`${server.baseUrl}/api/exams/not-a-real-exam/curriculum`)
   expect(missing.status()).toBe(404)
   expect(missing.headers()['content-type']).toContain('application/problem+json')
