@@ -92,6 +92,19 @@ test.beforeAll(async () => {
   await fetch(`${bootstrap.baseUrl}/api/questions/current`)
   await bootstrap.stop()
   await seedLocalDatabase(stateDirectory, migrationDirectory)
+  const database = new DatabaseSync(await localDatabasePath(stateDirectory))
+  try {
+    const cleared = database
+      .prepare("SELECT COUNT(*) AS count FROM curriculum_associations WHERE notes = '' AND interpretation <> ''")
+      .get()
+    const syllabusTerms = database
+      .prepare("SELECT COUNT(*) AS count FROM curriculum_associations WHERE notes LIKE 'シラバスの語:%'")
+      .get()
+    assert.equal(cleared?.['count'], 28)
+    assert.equal(syllabusTerms?.['count'], 14)
+  } finally {
+    database.close()
+  }
   server = await startServer()
   await mkdir(screenshotDirectory, { recursive: true })
 })
@@ -539,7 +552,7 @@ test('adds and edits exams, persists acquisition, and validates atomic catalog w
   expect(diagnostics).toEqual([])
 })
 
-test('E資格の静的カリキュラム木と未登録スケルトンを表示する', async ({ page }) => {
+test('E資格の静的カリキュラム木と未登録スケルトンを表示する', async ({ page, request }) => {
   assert.ok(server)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ colorScheme: 'light' })
@@ -575,10 +588,53 @@ test('E資格の静的カリキュラム木と未登録スケルトンを表示�
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.screenshot({ path: `${screenshotDirectory}/curriculum-item-open.png`, fullPage: false })
   await tree.locator('button.curriculum-associated').first().click()
-  await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText('origin')
-  await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText('type')
-  await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText('destination')
-  await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText('notes')
+  const card = page.getByRole('region', { name: '選択項目の関連メモ' })
+  await expect(card).toContainText('origin')
+  await expect(card).toContainText('type')
+  await expect(card).toContainText('destination')
+  const interpretation = card.getByRole('textbox', { name: '解釈' }).first()
+  await interpretation.fill('自分の確認メモ')
+  await card.getByRole('button', { name: '保存' }).first().click()
+  await expect(card.getByRole('status')).toHaveText('保存しました')
+  await card.getByRole('status').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-interpretation-saved.png`, fullPage: false })
+  await page.reload()
+  await tree.locator('button[aria-expanded="false"]').first().click()
+  await tree.locator('button[aria-expanded="false"]').first().click()
+  await tree.locator('button[aria-expanded="false"]').first().click()
+  await expect(tree.locator('button.curriculum-associated').first()).toBeVisible()
+  await tree.locator('button.curriculum-associated').first().click()
+  await expect(
+    page.getByRole('region', { name: '選択項目の関連メモ' }).getByRole('textbox', { name: '解釈' }).first(),
+  ).toHaveValue('自分の確認メモ')
+  const curriculumData = await (await request.get(`${server.baseUrl}/api/exams/e-test/curriculum`)).json()
+  const editable = curriculumData.associations.find(
+    (association: { interpretation: string }) => association.interpretation === '自分の確認メモ',
+  )
+  const hierarchy = curriculumData.associations.find(
+    (association: { associationType: string }) => association.associationType === 'isChildOf',
+  )
+  assert.ok(editable)
+  assert.ok(hierarchy)
+  const apiPath = `${server.baseUrl}/api/exams/e-test/curriculum/associations/${encodeURIComponent(editable.identifier)}`
+  expect((await request.put(apiPath, { data: { interpretation: '' } })).status()).toBe(200)
+  expect((await request.put(apiPath, { data: { interpretation: 'a'.repeat(501) } })).status()).toBe(400)
+  expect(
+    (
+      await request.put(
+        `${server.baseUrl}/api/exams/az-900/curriculum/associations/${encodeURIComponent(editable.identifier)}`,
+        { data: { interpretation: 'wrong' } },
+      )
+    ).status(),
+  ).toBe(404)
+  expect(
+    (
+      await request.put(
+        `${server.baseUrl}/api/exams/e-test/curriculum/associations/${encodeURIComponent(hierarchy.identifier)}`,
+        { data: { interpretation: 'blocked' } },
+      )
+    ).status(),
+  ).toBe(400)
   await page.goto(`${server.baseUrl}/exams/az-900`)
   await expect(page.getByRole('img', { name: 'カリキュラム未登録' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Azure Fundamentals', level: 1 })).toBeAttached()

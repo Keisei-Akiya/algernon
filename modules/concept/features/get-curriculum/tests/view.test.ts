@@ -8,14 +8,29 @@ const items: CurriculumItem[] = [
   { identifier: 'leaf', fullStatement: '小項目', itemType: '小項目', sortOrder: 1 },
 ]
 const associations: CurriculumAssociation[] = [
-  { identifier: 'topic-parent', associationType: 'isChildOf', originId: 'topic', destinationId: 'field', notes: '' },
-  { identifier: 'leaf-parent', associationType: 'isChildOf', originId: 'leaf', destinationId: 'topic', notes: '' },
+  {
+    identifier: 'topic-parent',
+    associationType: 'isChildOf',
+    originId: 'topic',
+    destinationId: 'field',
+    notes: '',
+    interpretation: '',
+  },
+  {
+    identifier: 'leaf-parent',
+    associationType: 'isChildOf',
+    originId: 'leaf',
+    destinationId: 'topic',
+    notes: '',
+    interpretation: '',
+  },
   {
     identifier: 'related',
     associationType: 'isRelatedTo',
     originId: 'leaf',
     destinationId: 'field',
     notes: '確認する',
+    interpretation: '',
   },
 ]
 
@@ -37,6 +52,7 @@ test('builds a literal, fully expanded curriculum hierarchy and attaches associa
             originId: 'leaf',
             destinationId: 'field',
             notes: '確認する',
+            interpretation: '',
           },
         ],
         children: [
@@ -57,6 +73,7 @@ test('builds a literal, fully expanded curriculum hierarchy and attaches associa
                     originId: 'leaf',
                     destinationId: 'field',
                     notes: '確認する',
+                    interpretation: '',
                   },
                 ],
                 children: [],

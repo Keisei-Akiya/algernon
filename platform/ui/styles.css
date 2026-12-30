@@ -1084,3 +1084,30 @@ button.curriculum-box {
 .curriculum-notes article dd {
   margin: 0;
 }
+.curriculum-interpretation-label {
+  display: block;
+  margin-top: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.curriculum-notes .curriculum-save {
+  min-height: 44px;
+  width: 100%;
+  margin-top: 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-on);
+  font-weight: 600;
+}
+.curriculum-save-state,
+.curriculum-save-error {
+  margin: 5px 0 0;
+  font-size: 13px;
+}
+.curriculum-save-state {
+  color: var(--solar-green);
+}
+.curriculum-save-error {
+  color: var(--solar-orange);
+}

@@ -19,6 +19,7 @@ const curriculumSchema = v.object({
       originId: v.string(),
       destinationId: v.string(),
       notes: v.string(),
+      interpretation: v.string(),
     }),
   ),
 })
@@ -27,4 +28,18 @@ export const loadCurriculum = async (examId: string) => {
   const response = await fetch(`/api/exams/${encodeURIComponent(examId)}/curriculum`)
   if (!response.ok) throw new Error('curriculum unavailable')
   return v.parse(curriculumSchema, await response.json())
+}
+
+export const saveAssociationInterpretation = async (
+  examId: string,
+  associationId: string,
+  interpretation: string,
+): Promise<string> => {
+  const response = await fetch(
+    `/api/exams/${encodeURIComponent(examId)}/curriculum/associations/${encodeURIComponent(associationId)}`,
+    { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ interpretation }) },
+  )
+  if (!response.ok) throw new Error('interpretation unavailable')
+  const result: unknown = await response.json()
+  return v.parse(v.object({ interpretation: v.string() }), result).interpretation
 }

@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { loadCurriculum } from '#modules/concept/features/get-curriculum/client/store.ts'
+import { loadCurriculum, saveInterpretation } from '#modules/concept/features/get-curriculum/client/store.ts'
 import type { Curriculum } from '#modules/concept/features/get-curriculum/contract.ts'
 import { buildCurriculumTree } from '#modules/concept/features/get-curriculum/client/view.ts'
 import type { CurriculumTreeNode } from '#modules/concept/features/get-curriculum/client/view.ts'
@@ -69,6 +69,10 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
   const [error, setError] = createSignal(false)
   const [selected, setSelected] = createSignal<string>()
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set())
+  const [interpretations, setInterpretations] = createSignal<Readonly<Record<string, string>>>({})
+  const [saveStates, setSaveStates] = createSignal<Readonly<Record<string, 'saved' | 'error' | 'saving' | undefined>>>(
+    {},
+  )
   const toggle = (id: string) => {
     setExpanded((current) => {
       const next = new Set(current)
@@ -83,6 +87,8 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
       setData(undefined)
       setSelected(undefined)
       setExpanded(new Set<string>())
+      setInterpretations({})
+      setSaveStates({})
       setError(false)
       void loadCurriculum(examId)
         .then(setData)
@@ -220,38 +226,92 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
             <section class="curriculum-notes" aria-label="選択項目の関連メモ">
               <h3>{item().label}</h3>
               <For each={item().associations}>
-                {(association) => (
-                  <article>
-                    <dl>
-                      <div>
-                        <dt>origin</dt>
-                        <dd>
-                          {
-                            data()?.items.find((candidate) => candidate.identifier === association.originId)
-                              ?.fullStatement
-                          }
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>type</dt>
-                        <dd>{association.associationType}</dd>
-                      </div>
-                      <div>
-                        <dt>destination</dt>
-                        <dd>
-                          {
-                            data()?.items.find((candidate) => candidate.identifier === association.destinationId)
-                              ?.fullStatement
-                          }
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>notes</dt>
-                        <dd>{association.notes || 'なし'}</dd>
-                      </div>
-                    </dl>
-                  </article>
-                )}
+                {(association) => {
+                  const text = () => interpretations()[association.identifier] ?? association.interpretation
+                  const state = () => saveStates()[association.identifier]
+                  const save = async () => {
+                    setSaveStates((current) => ({ ...current, [association.identifier]: 'saving' }))
+                    try {
+                      const interpretation = await saveInterpretation(
+                        props.examId,
+                        association.identifier,
+                        text().trim(),
+                      )
+                      setInterpretations((current) => ({ ...current, [association.identifier]: interpretation }))
+                      setSaveStates((current) => ({ ...current, [association.identifier]: 'saved' }))
+                    } catch {
+                      setSaveStates((current) => ({ ...current, [association.identifier]: 'error' }))
+                    }
+                  }
+                  return (
+                    <article>
+                      <dl>
+                        <div>
+                          <dt>origin</dt>
+                          <dd>
+                            {
+                              data()?.items.find((candidate) => candidate.identifier === association.originId)
+                                ?.fullStatement
+                            }
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>type</dt>
+                          <dd>{association.associationType}</dd>
+                        </div>
+                        <div>
+                          <dt>destination</dt>
+                          <dd>
+                            {
+                              data()?.items.find((candidate) => candidate.identifier === association.destinationId)
+                                ?.fullStatement
+                            }
+                          </dd>
+                        </div>
+                        <Show when={association.notes}>
+                          <div>
+                            <dt>シラバスの語</dt>
+                            <dd>{association.notes}</dd>
+                          </div>
+                        </Show>
+                      </dl>
+                      <label class="curriculum-interpretation-label" for={`interpretation-${association.identifier}`}>
+                        解釈
+                      </label>
+                      <textarea
+                        id={`interpretation-${association.identifier}`}
+                        aria-label="解釈"
+                        maxlength={500}
+                        value={text()}
+                        onInput={(event) => {
+                          setInterpretations((current) => ({
+                            ...current,
+                            [association.identifier]: event.currentTarget.value,
+                          }))
+                          setSaveStates((current) => ({ ...current, [association.identifier]: undefined }))
+                        }}
+                      />
+                      <button
+                        class="curriculum-save"
+                        type="button"
+                        onClick={() => void save()}
+                        disabled={state() === 'saving'}
+                      >
+                        保存
+                      </button>
+                      <Show when={state() === 'saved'}>
+                        <p class="curriculum-save-state" role="status">
+                          保存しました
+                        </p>
+                      </Show>
+                      <Show when={state() === 'error'}>
+                        <p class="curriculum-save-error" role="alert">
+                          保存できませんでした。再度お試しください。
+                        </p>
+                      </Show>
+                    </article>
+                  )
+                }}
               </For>
             </section>
           )}

@@ -85,4 +85,5 @@ export const curriculumAssociations = sqliteTable('curriculum_associations', {
     .notNull()
     .references(() => curriculumItems.identifier),
   notes: text('notes').notNull(),
+  interpretation: text('interpretation').notNull().default(''),
 })

@@ -13,6 +13,7 @@ export type CurriculumAssociation = {
   originId: string
   destinationId: string
   notes: string
+  interpretation: string
 }
 export type Curriculum = {
   document: { identifier: string; title: string; creator: string; version: string } | null

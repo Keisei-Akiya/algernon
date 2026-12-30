@@ -10,6 +10,7 @@ export type CurriculumAssociation = {
   originId: string
   destinationId: string
   notes: string
+  interpretation: string
 }
 
 export type CurriculumTreeNode = {

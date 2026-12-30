@@ -42,6 +42,7 @@ export const readCurriculum = async (database: AnyD1Database, examId: string) =>
         originId: curriculumAssociations.originId,
         destinationId: curriculumAssociations.destinationId,
         notes: curriculumAssociations.notes,
+        interpretation: curriculumAssociations.interpretation,
       })
       .from(curriculumAssociations)
       .where(eq(curriculumAssociations.documentId, document.identifier))
