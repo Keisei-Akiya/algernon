@@ -355,6 +355,7 @@ test('E資格のカリキュラムを中心項目でたどり、未登録試験�
   const overviewBoxes = page.locator('.curriculum-field-list .curriculum-focus-box')
   await expect(overviewBoxes).toHaveCount(5)
   await expect(page.locator('.curriculum-field-list .curriculum-field-column')).toHaveCount(3)
+  await expect(page.locator('.curriculum-overview-edges .curriculum-overview-edge')).toHaveCount(4)
   await expect
     .poll(() =>
       page

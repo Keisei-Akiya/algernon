@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { loadCurriculum } from '#modules/concept/features/get-curriculum/client/store.ts'
 import type { Curriculum } from '#modules/concept/features/get-curriculum/contract.ts'
@@ -101,8 +101,54 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
       related,
       partOf,
       notes: rows.filter((edge) => edge.notes.trim().length > 0),
+      reduced,
     }
   })
+
+  const [fieldList, setFieldList] = createSignal<HTMLDivElement>()
+  const [overviewPaths, setOverviewPaths] = createSignal<{ id: string; d: string }[]>([])
+  createEffect(
+    () => {
+      const current = view()
+      const graph = current?.graph ?? []
+      const edges = current?.reduced.filter((edge) => edge.associationType === 'precedes') ?? []
+      const list = fieldList()
+      if (!list) return
+      let frame = 0
+      const measure = () => {
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(() => {
+          const bounds = list.getBoundingClientRect()
+          const paths = edges.flatMap((edge) => {
+            const from = list.querySelector(`[data-node-id="${CSS.escape(edge.from)}"]`)
+            const to = list.querySelector(`[data-node-id="${CSS.escape(edge.to)}"]`)
+            if (!from || !to) return []
+            const source = from.getBoundingClientRect()
+            const target = to.getBoundingClientRect()
+            const x1 = source.right - bounds.left
+            const y1 = source.top + source.height / 2 - bounds.top
+            const x2 = target.left - bounds.left
+            const y2 = target.top + target.height / 2 - bounds.top
+            const bend = (x1 + x2) / 2
+            return [{ id: edge.identifier, d: `M ${x1} ${y1} L ${bend} ${y1} L ${bend} ${y2} L ${x2} ${y2}` }]
+          })
+          setOverviewPaths(paths)
+        })
+      }
+      const observer = new ResizeObserver(measure)
+      observer.observe(list)
+      for (const node of graph) {
+        const element = list.querySelector(`[data-node-id="${CSS.escape(node.item.identifier)}"]`)
+        if (element) observer.observe(element)
+      }
+      measure()
+      onCleanup(() => {
+        cancelAnimationFrame(frame)
+        observer.disconnect()
+      })
+    },
+    () => undefined,
+  )
 
   const focus = () => view()?.focus
   const legend = createMemo(() => {
@@ -140,7 +186,36 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
           <Show
             when={focus()}
             fallback={
-              <div class="curriculum-field-list" aria-label="分野一覧">
+              <div class="curriculum-field-list" aria-label="分野一覧" ref={setFieldList}>
+                <svg
+                  class="curriculum-overview-edges"
+                  aria-label="precedes 関係"
+                  viewBox={`0 0 ${fieldList()?.clientWidth ?? 1} ${fieldList()?.clientHeight ?? 1}`}
+                  data-edge-count={overviewPaths().length}
+                >
+                  <defs>
+                    <marker
+                      id="curriculum-overview-arrow"
+                      markerWidth="8"
+                      markerHeight="8"
+                      refX="7"
+                      refY="3"
+                      orient="auto"
+                    >
+                      <path d="M0,0 L0,6 L8,3 z" />
+                    </marker>
+                  </defs>
+                  <For each={overviewPaths()}>
+                    {(edge) => (
+                      <path
+                        class="curriculum-overview-edge"
+                        data-edge-id={edge.id}
+                        d={edge.d}
+                        marker-end="url(#curriculum-overview-arrow)"
+                      />
+                    )}
+                  </For>
+                </svg>
                 <For each={[0, 1, 2]}>
                   {(rank) => (
                     <div class="curriculum-field-column">
@@ -149,6 +224,7 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
                           <button
                             class="curriculum-focus-box"
                             type="button"
+                            data-node-id={node.item.identifier}
                             onClick={() => setSelected(node.item.identifier)}
                           >
                             {node.item.fullStatement}
