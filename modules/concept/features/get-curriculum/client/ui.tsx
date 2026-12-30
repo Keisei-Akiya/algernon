@@ -21,7 +21,7 @@ const theme = (): cytoscape.StylesheetJson => {
       selector: 'node',
       style: {
         label: 'data(label)',
-        width: '176px',
+        width: '112px',
         height: '56px',
         shape: 'round-rectangle',
         'background-color': surface,
@@ -30,7 +30,7 @@ const theme = (): cytoscape.StylesheetJson => {
         'border-width': '2px',
         'font-size': '13px',
         'text-wrap': 'wrap',
-        'text-max-width': '156px',
+        'text-max-width': '96px',
         'text-valign': 'center',
         'text-halign': 'center',
       },
@@ -61,6 +61,7 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
   const [expanded, setExpanded] = createSignal(new Set<string>())
   let canvas: HTMLDivElement | undefined
   let graph: cytoscape.Core | undefined
+  let focusedId: string | undefined
   const elements = createMemo(() => {
     const curriculum = data()
     return curriculum
@@ -85,12 +86,11 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
         rankSep: number
         nodeSep: number
         fit: false
-      } = { name: 'dagre', rankDir: 'LR', rankSep: 84, nodeSep: 30, fit: false }
-      if (!graph)
+      } = { name: 'dagre', rankDir: 'LR', rankSep: 44, nodeSep: 16, fit: false }
+      if (!graph) {
         graph = cytoscape({
           container: canvas,
           elements: [...current.nodes, ...current.edges],
-          layout,
           minZoom: 0.55,
           maxZoom: 2.5,
           userPanningEnabled: true,
@@ -100,21 +100,46 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
           autounselectify: true,
           style: theme(),
         })
-      else {
+        graph.nodes().union(graph.edges('[associationType = "isChildOf"]')).layout(layout).run()
+        graph.center(graph.nodes())
+      } else {
         graph.elements().remove()
         graph.add([...current.nodes, ...current.edges])
         graph.style(theme())
-        graph.layout(layout).run()
+        graph.nodes().union(graph.edges('[associationType = "isChildOf"]')).layout(layout).run()
+        const focused = focusedId
+        if (focused) {
+          graph.center(graph.getElementById(focused))
+          graph.panBy({ x: -56, y: 0 })
+        }
       }
       const cy = graph
+      const updateVisibleNodes = () => {
+        const bounds = cy.container()?.getBoundingClientRect()
+        if (!bounds) return
+        const visible = cy.nodes().filter((node) => {
+          const box = node.renderedBoundingBox()
+          return box.x1 >= 0 && box.y1 >= 0 && box.x2 <= bounds.width && box.y2 <= bounds.height
+        })
+        canvas?.setAttribute('data-rendered-node-count', String(visible.length))
+        canvas?.setAttribute(
+          'data-rendered-child-count',
+          String(
+            visible.filter((node) => node.data('itemType') === '項目' || node.data('itemType') === '小項目').length,
+          ),
+        )
+      }
       const updatePan = () => canvas?.setAttribute('data-pan-x', String(cy.pan().x))
       cy.off('pan')
       cy.on('pan', updatePan)
+      cy.on('pan zoom', updateVisibleNodes)
       updatePan()
+      updateVisibleNodes()
       cy.off('tap', 'node')
       cy.on('tap', 'node', (event) => {
         const id = event.target.id()
         if (id !== 'curriculum-root') {
+          focusedId = id
           setSelected(id)
           setExpanded((old) => new Set(old.has(id) ? [...old].filter((value) => value !== id) : [...old, id]))
         }
@@ -130,6 +155,7 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
   )
   const chosen = createMemo(() => data()?.items.find((item) => item.identifier === selected()))
   const selectItem = (id: string) => {
+    focusedId = id
     setSelected(id)
     setExpanded((old) => new Set(old.has(id) ? [...old].filter((value) => value !== id) : [...old, id]))
   }
