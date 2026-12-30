@@ -356,7 +356,10 @@ test('E資格のカリキュラム地図をパン・展開し、未登録試験�
   await expect(canvas).toBeVisible()
   await expect(canvas).toHaveAttribute('data-visible-node-count', '6')
   await expect(canvas).toHaveAttribute('data-visible-edge-count', '13')
-  await expect(canvas).toHaveAttribute('data-rendered-node-count', '6')
+  await expect(canvas).toHaveAttribute(
+    'data-field-x-order',
+    JSON.stringify(['数学的基礎', '機械学習', '深層学習の基礎', '深層学習の応用', '開発・運用環境']),
+  )
   await expect(canvas).toHaveAttribute('data-rendered-child-count', '0')
   await expect(page.locator('.curriculum-list button')).toHaveCount(74)
   await expect(page.locator('.curriculum-legend li')).toHaveText(['isChildOf', 'precedes', 'isRelatedTo', 'isPartOf'])

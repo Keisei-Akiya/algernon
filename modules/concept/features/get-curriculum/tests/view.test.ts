@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { buildVisibleElements } from '#modules/concept/features/get-curriculum/client/view.ts'
+import { buildVisibleElements, precedesRanks } from '#modules/concept/features/get-curriculum/client/view.ts'
 import type { CurriculumAssociation, CurriculumItem } from '#modules/concept/features/get-curriculum/client/view.ts'
 
 const items: CurriculumItem[] = [
@@ -15,6 +15,52 @@ const associations: CurriculumAssociation[] = [
   { identifier: 'leaf-parent', associationType: 'isChildOf', originId: 'leaf', destinationId: 'a', notes: '' },
   { identifier: 'forward', associationType: 'precedes', originId: 'a', destinationId: 'b', notes: 'reason' },
 ]
+
+test('precedes determines literal field column ranks', () => {
+  const fields = ['math', 'ml', 'foundation', 'applications', 'environment'].map((identifier, index) => ({
+    identifier,
+    fullStatement: identifier,
+    itemType: '分野' as const,
+    sortOrder: index,
+  }))
+  const edges: CurriculumAssociation[] = [
+    {
+      identifier: 'math-foundation',
+      associationType: 'precedes',
+      originId: 'math',
+      destinationId: 'foundation',
+      notes: '',
+    },
+    {
+      identifier: 'ml-foundation',
+      associationType: 'precedes',
+      originId: 'ml',
+      destinationId: 'foundation',
+      notes: '',
+    },
+    {
+      identifier: 'foundation-applications',
+      associationType: 'precedes',
+      originId: 'foundation',
+      destinationId: 'applications',
+      notes: '',
+    },
+    {
+      identifier: 'foundation-environment',
+      associationType: 'precedes',
+      originId: 'foundation',
+      destinationId: 'environment',
+      notes: '',
+    },
+  ]
+  expect([...precedesRanks(fields, edges)]).toEqual([
+    ['math', 0],
+    ['ml', 0],
+    ['foundation', 1],
+    ['applications', 2],
+    ['environment', 2],
+  ])
+})
 
 test('visible curriculum always connects every node and expands hierarchy in-place', () => {
   const initial = buildVisibleElements('試験', items, associations, new Set())

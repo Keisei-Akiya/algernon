@@ -100,13 +100,21 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
           autounselectify: true,
           style: theme(),
         })
-        graph.nodes().union(graph.edges('[associationType = "isChildOf"]')).layout(layout).run()
+        graph
+          .nodes()
+          .union(graph.edges('[associationType = "isChildOf"], [associationType = "precedes"]'))
+          .layout(layout)
+          .run()
         graph.center(graph.nodes())
       } else {
         graph.elements().remove()
         graph.add([...current.nodes, ...current.edges])
         graph.style(theme())
-        graph.nodes().union(graph.edges('[associationType = "isChildOf"]')).layout(layout).run()
+        graph
+          .nodes()
+          .union(graph.edges('[associationType = "isChildOf"], [associationType = "precedes"]'))
+          .layout(layout)
+          .run()
         const focused = focusedId
         if (focused) {
           graph.center(graph.getElementById(focused))
@@ -121,6 +129,16 @@ export const CurriculumGraph = (props: CurriculumGraphProps): JSX.Element => {
           const box = node.renderedBoundingBox()
           return box.x1 >= 0 && box.y1 >= 0 && box.x2 <= bounds.width && box.y2 <= bounds.height
         })
+        canvas?.setAttribute(
+          'data-field-x-order',
+          JSON.stringify(
+            cy
+              .nodes('[itemType = "分野"]')
+              .map((node) => ({ x: node.position('x'), label: node.data('label') }))
+              .toSorted((a, b) => a.x - b.x)
+              .map(({ label }) => label),
+          ),
+        )
         canvas?.setAttribute('data-rendered-node-count', String(visible.length))
         canvas?.setAttribute(
           'data-rendered-child-count',
