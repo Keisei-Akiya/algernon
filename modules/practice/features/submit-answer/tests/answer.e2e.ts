@@ -95,7 +95,9 @@ test.beforeAll(async () => {
   const database = new DatabaseSync(await localDatabasePath(stateDirectory))
   try {
     const cleared = database
-      .prepare("SELECT COUNT(*) AS count FROM curriculum_associations WHERE notes = '' AND interpretation <> ''")
+      .prepare(
+        "SELECT COUNT(*) AS count FROM curriculum_associations WHERE association_type <> 'isChildOf' AND notes = '' AND interpretation = ''",
+      )
       .get()
     const syllabusTerms = database
       .prepare("SELECT COUNT(*) AS count FROM curriculum_associations WHERE notes LIKE 'シラバスの語:%'")
