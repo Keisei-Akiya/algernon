@@ -361,7 +361,7 @@ test('E資格のカリキュラムを中心項目でたどり、未登録試験�
       page
         .locator('.curriculum-field-list .curriculum-field-column')
         .evaluateAll((columns) =>
-          columns.slice(0, 2).every((column) => getComputedStyle(column, '::before').content === '""'),
+          columns.slice(0, 2).every((column) => getComputedStyle(column, '::before').content === 'none'),
         ),
     )
     .toBe(true)
