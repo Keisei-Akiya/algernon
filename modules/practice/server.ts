@@ -1,6 +1,10 @@
 import { Hono } from 'hono'
 
-import { registerGetCatalogRoute } from '#modules/concept/server.ts'
+import {
+  registerGetCatalogRoute,
+  registerGetCurriculumRoute,
+  registerAssociationInterpretationRoutes,
+} from '#modules/concept/server.ts'
 import { registerGetQuestionRoute } from '#modules/practice/features/get-question/server/route.ts'
 import { registerSubmitAnswerRoute } from '#modules/practice/features/submit-answer/server/route.ts'
 import { registerExamWriteRoutes } from '#modules/exam/server.ts'
@@ -21,7 +25,9 @@ app.notFound((context) =>
     : context.text('404 Not Found', 404),
 )
 registerGetCatalogRoute(app)
+registerGetCurriculumRoute(app)
 registerGetQuestionRoute(app)
+registerAssociationInterpretationRoutes(app)
 registerSubmitAnswerRoute(app)
 registerExamWriteRoutes(app)
 

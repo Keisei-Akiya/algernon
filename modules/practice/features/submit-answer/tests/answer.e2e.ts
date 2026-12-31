@@ -87,10 +87,26 @@ const captureDiagnostics = (page: Page, diagnostics: string[]) => {
 let server: Awaited<ReturnType<typeof startServer>> | undefined
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000)
   const bootstrap = await startServer()
   await fetch(`${bootstrap.baseUrl}/api/questions/current`)
   await bootstrap.stop()
   await seedLocalDatabase(stateDirectory, migrationDirectory)
+  const database = new DatabaseSync(await localDatabasePath(stateDirectory))
+  try {
+    const cleared = database
+      .prepare(
+        "SELECT COUNT(*) AS count FROM curriculum_associations WHERE association_type <> 'isChildOf' AND notes = '' AND interpretation = ''",
+      )
+      .get()
+    const syllabusTerms = database
+      .prepare("SELECT COUNT(*) AS count FROM curriculum_associations WHERE notes LIKE 'シラバスの語:%'")
+      .get()
+    assert.equal(cleared?.['count'], 28)
+    assert.equal(syllabusTerms?.['count'], 14)
+  } finally {
+    database.close()
+  }
   server = await startServer()
   await mkdir(screenshotDirectory, { recursive: true })
 })
@@ -230,7 +246,9 @@ test('field tree → exam actions → quiz → results → resume', async ({ pag
   await page.locator('html').evaluate((element) => element.removeAttribute('data-theme'))
   await page.getByRole('treeitem', { name: '基礎' }).click()
   await page.getByRole('button', { name: 'Cloud Practitioner' }).click()
-  await expect(page.getByRole('button', { name: 'Cloud Practitioner' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page).toHaveURL(/\/exams\/[^/]+$/)
+  await expect(page.getByRole('heading', { name: 'Cloud Practitioner' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'カリキュラム未登録' })).toBeVisible()
   await expect(page.getByRole('button', { name: '問題を解く' })).toBeVisible()
   const catalogResponse = await request.get(`${server.baseUrl}/api/catalog`)
   const catalog = await catalogResponse.json()
@@ -243,9 +261,8 @@ test('field tree → exam actions → quiz → results → resume', async ({ pag
   await page.getByRole('link', { name: '分野' }).click()
   await page.getByRole('treeitem', { name: '基礎' }).click()
   await page.getByRole('button', { name: 'AZ-900' }).click()
-  await expect(page.getByRole('button', { name: 'Cloud Practitioner' })).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByRole('button', { name: 'AZ-900' })).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByRole('button', { name: '問題を解く' })).toBeVisible()
+  await expect(page).toHaveURL(/\/exams\/[^/]+$/)
+  await expect(page.getByRole('heading', { name: 'Azure Fundamentals' })).toBeVisible()
   await expect(page.getByRole('button', { name: '編集する' })).toBeVisible()
   await page.screenshot({ path: `${screenshotDirectory}/exam-expanded.png`, fullPage: true })
   await page.getByRole('button', { name: '問題を解く' }).click()
@@ -340,6 +357,90 @@ test('field tree → exam actions → quiz → results → resume', async ({ pag
   expect(diagnostics).toEqual([])
 })
 
+test('E資格のカリキュラムツリーを操作し、未登録試験を表示する', async ({ page, request }) => {
+  assert.ok(server)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const response = await request.get(`${server.baseUrl}/api/exams/e-test/curriculum`)
+  expect(response.status()).toBe(200)
+  const body = await response.json()
+  expect(body.items).toHaveLength(74)
+  expect(body.associations).toHaveLength(111)
+  await page.goto(`${server.baseUrl}/exams/e-test`, { timeout: 60_000 })
+  await expect(page.getByRole('heading', { name: 'E資格' })).toBeVisible()
+  const rootBox = page.locator('.curriculum-root-box')
+  await expect(rootBox).toBeVisible()
+  const bounds = await rootBox.boundingBox()
+  assert.ok(bounds)
+  expect(bounds.y).toBeGreaterThanOrEqual(0)
+  expect(bounds.y + bounds.height).toBeLessThan(844)
+  for (const label of ['数学的基礎', '機械学習', '深層学習の基礎', '深層学習の応用', '開発・運用環境']) {
+    await expect(page.getByText(label, { exact: true })).toBeVisible()
+  }
+  const scroll = page.locator('.curriculum-scroll').last()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
+  await scroll.locator('button[aria-expanded="false"]').first().click()
+  await expect(scroll.locator('button[aria-expanded="true"]')).toHaveCount(1)
+  await expect.poll(() => scroll.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+  const connectorGeometry = await page
+    .locator('.curriculum-tree-list:not(.curriculum-tree-root)')
+    .evaluateAll((lists) =>
+      lists.map((list) => {
+        const children = [...list.children]
+        const boxes = children.map((child) =>
+          child.querySelector(':scope > .curriculum-branch > .curriculum-box')!.getBoundingClientRect(),
+        )
+        const parent = list.parentElement!.querySelector(':scope > .curriculum-box')!.getBoundingClientRect()
+        const stem = getComputedStyle(list, '::before')
+        return {
+          siblingsShareTop: boxes.every((box) => Math.abs(box.top - boxes[0]!.top) <= 1),
+          childrenBelowParent: boxes[0]!.top > parent.bottom,
+          parentCentered: Math.abs((parent.left + parent.right - boxes[0]!.left - boxes.at(-1)!.right) / 2) <= 1,
+          verticalStem: stem.content !== 'none' && stem.height === '24px',
+          horizontalTrunk: children.length === 1 || getComputedStyle(children[0]!, '::before').content !== 'none',
+          childStubs: children.every((child) => getComputedStyle(child, '::after').height === '24px'),
+        }
+      }),
+    )
+  expect(connectorGeometry.length).toBeGreaterThan(0)
+  expect(
+    connectorGeometry.every(
+      ({ siblingsShareTop, childrenBelowParent, parentCentered, verticalStem, horizontalTrunk, childStubs }) =>
+        siblingsShareTop && childrenBelowParent && parentCentered && verticalStem && horizontalTrunk && childStubs,
+    ),
+    JSON.stringify(connectorGeometry),
+  ).toBe(true)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-field-open.png`, fullPage: false })
+  await scroll.locator('button[aria-expanded="false"]').first().click()
+  await expect(scroll.locator('button[aria-expanded="true"]')).toHaveCount(2)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-item-open.png`, fullPage: false })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  const associatedNode = scroll.locator('button.curriculum-associated').first()
+  const associatedLabel = await associatedNode.locator('span').first().textContent()
+  await associatedNode.click()
+  await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText(associatedLabel ?? '')
+  if ((await associatedNode.getAttribute('aria-expanded')) === 'true') {
+    await associatedNode.click()
+    await expect(associatedNode).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('region', { name: '選択項目の関連メモ' })).toContainText(associatedLabel ?? '')
+  }
+  await scroll.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth
+  })
+  await expect.poll(() => scroll.evaluate((element) => element.scrollLeft > 0)).toBe(true)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-scrolled-right.png`, fullPage: false })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.goto(`${server.baseUrl}/exams/az-900`, { timeout: 60_000 })
+  await expect(page.getByRole('img', { name: 'カリキュラム未登録' })).toBeVisible()
+  await expect(page.getByText('まだありません')).toHaveCount(0)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-skeleton.png`, fullPage: false })
+  await page.getByRole('button', { name: '問題を解く' }).click()
+  await expect(page).toHaveURL(/\/quiz/)
+  await page.goto(`${server.baseUrl}/exams/az-900`, { timeout: 60_000 })
+  await page.getByRole('button', { name: '編集する' }).click()
+  await expect(page.getByRole('heading', { name: '資格を編集' })).toBeVisible()
+})
+
 test('adds and edits exams, persists acquisition, and validates atomic catalog writes', async ({ page, request }) => {
   assert.ok(server)
   const diagnostics: string[] = []
@@ -366,16 +467,15 @@ test('adds and edits exams, persists acquisition, and validates atomic catalog w
   await page.getByLabel('資格名').fill('架空クラウド運用資格 更新版')
   await page.getByLabel('取得済み').check()
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'FICT-007' })).toBeVisible()
-  await page.getByRole('button', { name: 'FICT-007' }).click()
-  await expect(page.getByRole('img', { name: '取得済み' })).toBeVisible()
-  await expect(page.getByText('取得済み', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '架空クラウド運用資格 更新版' })).toBeVisible()
   await page.screenshot({ path: `${screenshotDirectory}/acquired.png`, fullPage: true })
   await page.reload()
-  await expect(page.getByRole('button', { name: 'FICT-007' })).toBeVisible()
-  await page.getByRole('button', { name: 'FICT-007' }).click()
-  await expect(page.getByRole('img', { name: '取得済み' })).toBeVisible()
-  await expect(page.getByText('取得済み', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '架空クラウド運用資格 更新版' })).toBeVisible()
+  const acquiredCatalog = await request.get(`${server.baseUrl}/api/catalog`)
+  const acquiredBody = await acquiredCatalog.json()
+  expect(acquiredBody.exams.find((exam: { code: string | null }) => exam.code === 'FICT-007')).toMatchObject({
+    acquired: true,
+  })
 
   const payload = {
     providerId: 'azure',
@@ -452,4 +552,95 @@ test('adds and edits exams, persists acquisition, and validates atomic catalog w
     fields: [firstField.id],
   })
   expect(diagnostics).toEqual([])
+})
+
+test('E資格の静的カリキュラム木と未登録スケルトンを表示する', async ({ page, request }) => {
+  assert.ok(server)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto(`${server.baseUrl}/exams/e-test`, { timeout: 60_000 })
+  await expect(page.getByRole('heading', { name: 'E資格', level: 1 })).toBeAttached()
+  await expect(page.locator('h1')).toHaveCSS('position', 'absolute')
+  const tree = page.locator('.curriculum-scroll')
+  await expect(tree.getByText('数学的基礎', { exact: true })).toBeVisible()
+  await expect(tree.getByText('機械学習', { exact: true })).toBeVisible()
+  await expect(tree.getByText('深層学習の基礎', { exact: true })).toBeVisible()
+  await expect(tree.getByText('深層学習の応用', { exact: true })).toBeVisible()
+  await expect(tree.getByText('開発・運用環境', { exact: true })).toBeVisible()
+  const curriculum = await (await page.request.get(`${server.baseUrl}/api/exams/e-test/curriculum`)).json()
+  const leaf = curriculum.items.find((item: { itemType: string }) => item.itemType === '小項目')
+  assert.ok(leaf)
+  await expect(tree.getByText(leaf.fullStatement, { exact: true })).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-initial.png`, fullPage: false })
+  const field = tree.locator('button[aria-expanded="false"]').first()
+  await field.click()
+  await expect(tree.locator('button[aria-expanded="true"]')).toHaveCount(1)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-field-open.png`, fullPage: false })
+  const secondField = tree
+    .locator('.curriculum-tree-root > li > .curriculum-branch > .curriculum-tree-list > .curriculum-tree-node')
+    .nth(1)
+    .locator('button[aria-expanded="false"]')
+  await secondField.click()
+  await expect(tree.locator('button[aria-expanded="true"]')).toHaveCount(2)
+  await tree.locator('button[aria-expanded="false"]').first().click()
+  await expect(tree.locator('button[aria-expanded="true"]')).toHaveCount(3)
+  await expect(tree.getByText(leaf.fullStatement, { exact: true })).toBeVisible()
+  await expect.poll(() => tree.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-item-open.png`, fullPage: false })
+  await tree.locator('button.curriculum-associated').first().click()
+  const card = page.getByRole('region', { name: '選択項目の関連メモ' })
+  await expect(card).toContainText('origin')
+  await expect(card).toContainText('type')
+  await expect(card).toContainText('destination')
+  const interpretation = card.getByRole('textbox', { name: '解釈' }).first()
+  await interpretation.fill('自分の確認メモ')
+  await card.getByRole('button', { name: '保存' }).first().click()
+  await expect(card.getByRole('status')).toHaveText('保存しました')
+  await card.getByRole('status').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-interpretation-saved.png`, fullPage: false })
+  await page.reload()
+  await tree.locator('button[aria-expanded="false"]').first().click()
+  await tree.locator('button[aria-expanded="false"]').first().click()
+  await tree.locator('button[aria-expanded="false"]').first().click()
+  await expect(tree.locator('button.curriculum-associated').first()).toBeVisible()
+  await tree.locator('button.curriculum-associated').first().click()
+  await expect(
+    page.getByRole('region', { name: '選択項目の関連メモ' }).getByRole('textbox', { name: '解釈' }).first(),
+  ).toHaveValue('自分の確認メモ')
+  const curriculumData = await (await request.get(`${server.baseUrl}/api/exams/e-test/curriculum`)).json()
+  const editable = curriculumData.associations.find(
+    (association: { interpretation: string }) => association.interpretation === '自分の確認メモ',
+  )
+  const hierarchy = curriculumData.associations.find(
+    (association: { associationType: string }) => association.associationType === 'isChildOf',
+  )
+  assert.ok(editable)
+  assert.ok(hierarchy)
+  const apiPath = `${server.baseUrl}/api/exams/e-test/curriculum/associations/${encodeURIComponent(editable.identifier)}`
+  expect((await request.put(apiPath, { data: { interpretation: '' } })).status()).toBe(200)
+  expect((await request.put(apiPath, { data: { interpretation: 'a'.repeat(501) } })).status()).toBe(400)
+  expect(
+    (
+      await request.put(
+        `${server.baseUrl}/api/exams/az-900/curriculum/associations/${encodeURIComponent(editable.identifier)}`,
+        { data: { interpretation: 'wrong' } },
+      )
+    ).status(),
+  ).toBe(404)
+  expect(
+    (
+      await request.put(
+        `${server.baseUrl}/api/exams/e-test/curriculum/associations/${encodeURIComponent(hierarchy.identifier)}`,
+        { data: { interpretation: 'blocked' } },
+      )
+    ).status(),
+  ).toBe(400)
+  await page.goto(`${server.baseUrl}/exams/az-900`)
+  await expect(page.getByRole('img', { name: 'カリキュラム未登録' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Azure Fundamentals', level: 1 })).toBeAttached()
+  await expect(page.getByRole('button', { name: '問題を解く' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '編集する' })).toBeVisible()
+  await page.screenshot({ path: `${screenshotDirectory}/curriculum-skeleton.png`, fullPage: false })
 })
